@@ -19,11 +19,11 @@ let
       cache="''${XDG_CACHE_HOME:-$HOME/.cache}/zellij"
 
       { zellij list-sessions --no-formatting 2>/dev/null || true; } \
-        | awk '/\(EXITED/ { print $1 }' \
+        | awk 'sub(/ \[Created [^]]+ ago\] \(EXITED - attach to resurrect\)$/, "") { print }' \
         | while IFS= read -r name; do
             for dir in "$cache"/*/session_info/"$name"; do
               if [ -f "$dir/session-layout.kdl" ] && [ ! -e "$dir/session-metadata.kdl" ]; then
-                zellij delete-session "$name" >/dev/null 2>&1 || true
+                zellij delete-session -- "$name" >/dev/null 2>&1 || true
                 break
               fi
             done
@@ -31,26 +31,35 @@ let
     '';
   };
 
-  launcher = pkgs.writeShellApplication {
-    name = "zellij-welcome";
-    runtimeInputs = [ zellij ] ++ lib.optional cfg.deleteEndedSessions pruneEnded;
-    text =
-      if cfg.deleteEndedSessions then
-        ''
+  mkLauncher =
+    name: args:
+    pkgs.writeShellApplication {
+      inherit name;
+      runtimeInputs = [ zellij ] ++ lib.optional cfg.deleteEndedSessions pruneEnded;
+      text = ''
+        unset ZELLIJ ZELLIJ_SESSION_NAME ZELLIJ_PANE_ID
+        ${lib.optionalString cfg.deleteEndedSessions ''
           zellij-prune-ended
-          status=0
-          zellij --layout welcome "$@" || status=$?
-          zellij-prune-ended
-          exit "$status"
-        ''
-      else
-        ''
-          exec zellij --layout welcome "$@"
-        '';
-  };
+          trap zellij-prune-ended EXIT
+        ''}
+        ${lib.optionalString (!cfg.deleteEndedSessions) "exec "}zellij ${lib.escapeShellArgs args} "$@"
+      '';
+    };
+
+  welcome = mkLauncher "zellij-welcome" [
+    "--layout"
+    "welcome"
+  ];
+  ghosttySession = config.custom.zellij.ghosttySession;
 in
 {
   options.custom.zellij = {
+    ghosttySession = lib.mkOption {
+      type = lib.types.nullOr lib.types.nonEmptyStr;
+      default = "main";
+      description = "Zellij session Ghostty opens. Saved pane commands run on resurrection. Set to null for the welcome screen.";
+    };
+
     resurrection = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -83,7 +92,7 @@ in
           Delete sessions that were ended on purpose (last tab closed, Quit, killed from the
           session manager or `zellij kill-session`) instead of leaving them resurrectable.
           Sessions cut off by a crash, logout or reboot stay resurrectable. Runs from the
-          zellij-welcome launcher before and after each client, and as `zellij-prune-ended`.
+          terminal launchers before and after each client, and as `zellij-prune-ended`.
         '';
       };
     };
@@ -91,12 +100,26 @@ in
     launcher = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
-      default = launcher;
+      default = welcome;
       description = "Terminal entry point: the zellij welcome screen, wrapped with the resurrection policy.";
     };
   };
 
   config = {
+    programs.ghostty.settings.command = lib.mkIf config.programs.ghostty.enable (
+      lib.getExe (
+        if ghosttySession == null then
+          welcome
+        else
+          mkLauncher "ghostty-zellij" [
+            "attach"
+            "--create"
+            "--force-run-commands"
+            ghosttySession
+          ]
+      )
+    );
+
     programs.zellij.settings = {
       session_serialization = cfg.enable;
       serialize_pane_viewport = cfg.serializeViewport;

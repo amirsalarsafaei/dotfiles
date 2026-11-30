@@ -119,6 +119,12 @@ in
         group = "Session";
       })
       (keysLib.hypr.exec {
+        on = on.superShift K.enter;
+        cmd = cmd.terminalSessionPicker;
+        desc = "Open the Zellij session picker";
+        group = "Session";
+      })
+      (keysLib.hypr.exec {
         on = on.super K.space;
         cmd = cmd.menu;
         desc = "App launcher";
@@ -151,7 +157,7 @@ in
       (keysLib.hypr.exec {
         on = on.super K.c;
         cmd = cmd.agentsPick;
-        desc = "Pick a Claude Code agent in the sidebar";
+        desc = "Pick a Claude or Codex agent in the sidebar";
         group = "Session";
       })
       (keysLib.hypr.exec {
@@ -1049,17 +1055,12 @@ in
         group = "Session & tools";
       })
       (zbind {
-        on = on.none K.C;
+        on = on.none K.a;
         run = [
-          ''
-            Run "${cmd.agentsPick}" {
-                floating true
-                close_on_exit true
-                name "agents"
-            };''
+          "ToggleSessionCard;"
           ''SwitchToMode "Normal";''
         ];
-        desc = "Pick a Claude Code agent in the sidebar";
+        desc = "Toggle the Zellij inbox for Claude, Codex and other pane activity";
         group = "Session & tools";
       })
       (zbind {

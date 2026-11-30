@@ -1065,7 +1065,7 @@ PanelWindow {
             readonly property var urgent: list.find(agent => agent.status === "asking") ?? list.find(agent => agent.status === "error") ?? null
             readonly property string summary: {
                 const parts = [asking > 0 ? asking + " asking" : "", failed > 0 ? failed + " error" : "", busy > 0 ? busy + " working" : ""].filter(part => part.length > 0);
-                return parts.length > 0 ? parts.join(" · ") : list.length + " idle";
+                return parts.length > 0 ? parts.join(" · ") : list.length + (list.length === 1 ? " session" : " sessions");
             }
 
             bar: panel
@@ -1076,7 +1076,7 @@ PanelWindow {
             textColor: asking > 0 ? Theme.heat : failed > 0 ? Theme.danger : Theme.fg
             fill: asking > 0 ? Theme.alpha(Theme.heat, 0.14) : failed > 0 ? Theme.alpha(Theme.danger, 0.14) : "transparent"
             roll: true
-            tooltip: "<b>Claude</b>  " + panel.esc(summary) + "\n" + list.slice(0, 8).map(agent => "· " + panel.esc(agent.name.length > 40 ? agent.name.slice(0, 39) + "…" : agent.name) + "  " + agent.status + (agent.status === "ready" ? "" : " " + Agents.ago(agent.since, clock.date.getTime()))).join("\n") + "\nclick: agents" + (urgent ? " · right-click: open " + urgent.status : "")
+            tooltip: "<b>Coding agents</b>  " + panel.esc(summary) + "\n" + list.slice(0, 8).map(agent => "· " + panel.esc(agent.name.length > 40 ? agent.name.slice(0, 39) + "…" : agent.name) + "  " + agent.status + (agent.status === "ready" ? "" : " " + Agents.ago(agent.since, clock.date.getTime()))).join("\n") + "\nclick: agents" + (urgent ? " · right-click: open " + urgent.status : "")
             onClicked: panel.agentsRequested()
             onRightClicked: Agents.open(urgent)
         }

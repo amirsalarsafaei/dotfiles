@@ -1336,6 +1336,7 @@ Item {
                     Text {
                         width: Math.min(implicitWidth, bubble.maxWidth - (critter.realm !== "" ? 51 : 34))
                         text: critter.agent?.name ?? ""
+                        textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: critter.idle ? Theme.alpha(Theme.fg, 0.88) : Theme.fgBright
                         font.family: Theme.fontFor(text, Theme.sans)
@@ -1375,6 +1376,7 @@ Item {
                         anchors.baseline: word.baseline
                         width: Math.min(implicitWidth, bubble.maxWidth - 28 - word.implicitWidth - (age.visible ? age.implicitWidth + 6 : 0))
                         text: critter.agent?.activity ?? ""
+                        textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: Theme.alpha(Theme.fg, 0.72)
                         font.family: Theme.fontFor(text, Theme.mono)

@@ -111,6 +111,7 @@ in
 
   imports = [
     ./greeter.nix
+    ../../modules/defguard-client.nix
     ../../modules/desktop-networking.nix
     ../../modules/docker.nix
     ../../modules/home-network.nix

@@ -445,7 +445,7 @@ let
       hyprctl=${lib.getExe' pkgs.hyprland "hyprctl"}
 
       sessions() {
-        { zellij list-sessions -n 2>/dev/null || true; } | awk '/\[Created/ && !/EXITED/ { print $1 }'
+        { zellij list-sessions -n 2>/dev/null || true; } | awk 'sub(/ \[Created [^]]+ ago\] *(\(current\))?$/, "")'
       }
 
       clients() {
@@ -463,13 +463,16 @@ let
 
       case "''${1:-}" in
         live)
-          sessions | while read -r session; do
+          sessions | while IFS= read -r session; do
             { timeout 2 zellij -s "$session" action list-panes -j -a 2>/dev/null || true; } \
               | jq -c --arg session "$session" '
                   .[]?
                   | select((.is_plugin | not) and (.exited | not))
-                  | ((.pane_command // "") | capture("(^| )(?<variant>([^ ]*/bin/)?([-a-z0-9]*-)?(claude|codex)(-sandbox)?)( |$)") | .variant | split("/") | last) as $variant
-                  | {key: "\($session)/\(.id)", value: {session: $session, pane: (.id | tostring), tab: (.tab_name // ""), title: (.title // ""), cwd: (.pane_cwd // ""), variant: $variant}}' \
+                  | (first(.program_status[]? | select(.app == "codex" and .id == null)) // null) as $program
+                  | (((.pane_command // "") | capture("(^| )(?<variant>([^ ]*/bin/)?([-a-z0-9]*-)?(claude|codex)(-sandbox)?)( |$)") | .variant | split("/") | last) // "") as $command
+                  | (if $program != null and ($command | contains("codex") | not) then "codex" else $command end) as $variant
+                  | select($variant != "")
+                  | {key: "\($session)/\(.id)", value: {session: $session, pane: (.id | tostring), tab: (.tab_name // ""), title: (.title // ""), cwd: (.pane_cwd // ""), variant: $variant, program: $program}}' \
               || true
           done | jq -cs 'from_entries'
           ;;

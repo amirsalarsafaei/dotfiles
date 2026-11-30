@@ -5,6 +5,17 @@
   ...
 }:
 let
+  zellijCodex = import ../programs/development/codex-zellij.nix { inherit pkgs lib; };
+  personalCodex = pkgs.symlinkJoin {
+    name = pkgs.codex.name;
+    paths = [ pkgs.codex ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      rm "$out/bin/codex"
+      makeWrapper ${lib.getExe zellijCodex.run} "$out/bin/codex" \
+        --add-flags "codex -- ${lib.getExe pkgs.codex}"
+    '';
+  };
   luaPackages = pkgs.lua.withPackages (ps: [
     ps.luafilesystem
     ps.luasocket
@@ -56,5 +67,12 @@ in
     pkgs.ast-grep
     pkgs.jfrog-cli
   ]
-  ++ lib.optional (!config.custom.work.enable) pkgs.codex;
+  ++ lib.optionals (!config.custom.work.enable) [
+    personalCodex
+    zellijCodex.resume
+  ];
+
+  home.file.".codex/hooks.json" = lib.mkIf (!config.custom.work.enable) {
+    text = builtins.toJSON { inherit (zellijCodex) hooks; };
+  };
 }

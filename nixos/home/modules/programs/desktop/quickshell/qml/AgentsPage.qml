@@ -74,8 +74,10 @@ ColumnLayout {
     spacing: compact ? 8 : 12
 
     onShownChanged: {
-        if (shown)
+        if (shown) {
+            Agents.refresh();
             reset();
+        }
     }
     onIndexChanged: {
         if (index < 0)
@@ -177,7 +179,7 @@ ColumnLayout {
 
             Label {
                 Layout.alignment: Qt.AlignHCenter
-                text: "No Claude sessions running"
+                text: "No Claude or Codex sessions running"
                 color: Theme.muted
             }
         }
@@ -354,6 +356,7 @@ ColumnLayout {
                             Label {
                                 Layout.fillWidth: true
                                 text: row.agent?.name ?? ""
+                                textFormat: Text.PlainText
                                 color: Theme.alpha(Theme.fgBright, row.openable ? 0.95 : 0.7)
                                 font.family: Theme.fontFor(text, Theme.sans)
                                 font.pixelSize: 13
@@ -373,6 +376,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             visible: text !== ""
                             text: row.agent?.activity || (row.todo && row.todo.current ? row.todo.current : "")
+                            textFormat: Text.PlainText
                             color: Theme.alpha(Theme.muted, 0.85)
                             font.family: Theme.fontFor(text, Theme.mono)
                             font.pixelSize: 10

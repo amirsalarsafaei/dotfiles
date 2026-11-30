@@ -1,17 +1,14 @@
-{ config, lib, ... }:
+{ config, ... }:
 {
   programs.ghostty = {
     enable = true;
     enableZshIntegration = true;
     settings = {
-      term = "xterm-256color";
       background = config.custom.theme.resolved.surfaces.ink;
 
       shell-integration-features = "no-cursor,no-sudo,no-title";
       clipboard-read = "allow";
       clipboard-write = "allow";
-
-      command = lib.getExe config.custom.zellij.launcher;
 
       window-decoration = false;
       window-padding-x = 8;

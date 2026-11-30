@@ -11,6 +11,7 @@ in
   chrome-devtools-mcp = pkgs.callPackage ../pkgs/chrome-devtools-mcp.nix { };
   airpods-tui = pkgs.callPackage ../pkgs/airpods-tui.nix { };
   clip-image = pkgs.callPackage ../pkgs/clip-image.nix { };
+  defguard-client = pkgs.callPackage ../pkgs/defguard-client.nix { };
   zellij-harpoon = zellijExtraPlugins.harpoon;
   zellij-tabula = zellijExtraPlugins.tabula;
   nvim-base64 = neovimPlugins.base64Plugin;

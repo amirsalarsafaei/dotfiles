@@ -107,7 +107,7 @@ in
             return false
           end
           path = vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
-          for _, dir in ipairs({ vim.env.TMPDIR, "/tmp", vim.env.XDG_RUNTIME_DIR }) do
+          for _, dir in ipairs({ "/tmp", vim.env.TMPDIR or "", vim.env.XDG_RUNTIME_DIR or "" }) do
             if dir and dir ~= "" then
               dir = vim.fs.normalize(dir)
               if path:sub(1, #dir + 1) == dir .. "/" then
@@ -133,6 +133,78 @@ in
               end
             end
             require("persistence").stop()
+          end,
+        })
+
+        autocmd("VimEnter", {
+          group = general,
+          desc = "Restore this editor when Zellij resurrects its pane",
+          callback = function()
+            local pane = vim.env.ZELLIJ_PANE_ID
+            local session = vim.env.ZELLIJ_SESSION_NAME
+            if not pane or not session or vim.env.NVIM or vim.env.TMUX or vim.fn.has("ttyin") == 0
+              or vim.tbl_contains(vim.v.argv, "-R") or vim.tbl_contains(vim.v.argv, "-M")
+              or #vim.api.nvim_list_uis() == 0 or not require("persistence").active()
+              or vim.fn.executable("zellij") == 0 then
+              return
+            end
+
+            local dir = vim.fn.stdpath("state") .. "/zellij-sessions"
+            vim.fn.mkdir(dir, "p", 448)
+            local path = vim.v.this_session
+            local restored = vim.fs.dirname(path) == dir
+            if not restored then
+              local fd, name = vim.uv.fs_mkstemp(dir .. "/pane-XXXXXX")
+              if not fd then return end
+              vim.uv.fs_close(fd)
+              path = name
+            end
+            local temporary = path .. "." .. vim.fn.getpid()
+            local function checkpoint()
+              local options = vim.o.sessionoptions
+              local current = vim.v.this_session
+              vim.opt.sessionoptions:remove("terminal")
+              local ok = pcall(vim.cmd.mksession, { args = { vim.fn.fnameescape(temporary) }, bang = true })
+              vim.o.sessionoptions = options
+              vim.v.this_session = current
+              return ok and vim.uv.fs_rename(temporary, path)
+            end
+
+            if not checkpoint() then
+              if not restored then vim.uv.fs_unlink(path) end
+              return
+            end
+            local action = { "zellij", "action", "set-resurrect-command", "--pane-id", pane }
+            local command = vim.list_extend(vim.deepcopy(action), { "--cwd", vim.fn.getcwd(), "--", "nvim", "-S", path })
+            if vim.system(command):wait(1500).code ~= 0 then
+              if not restored then vim.uv.fs_unlink(path) end
+              return
+            end
+
+            local pending = false
+            local closing = false
+            local last_save = vim.uv.now()
+            autocmd({ "BufWinEnter", "BufWritePost", "WinClosed", "TabEnter", "DirChanged", "CursorHold", "FocusLost" }, {
+              group = general,
+              callback = function(ev)
+                if pending then return end
+                if ev.event == "CursorHold" and vim.uv.now() - last_save < 15000 then return end
+                pending = true
+                vim.defer_fn(function()
+                  pending = false
+                  if not closing and checkpoint() then last_save = vim.uv.now() end
+                end, 1000)
+              end,
+            })
+            autocmd("VimLeavePre", {
+              group = general,
+              callback = function()
+                closing = true
+                checkpoint()
+                local cleared = vim.system(vim.list_extend(action, { "--clear" })):wait(1500)
+                if not restored and cleared.code == 0 and vim.v.dying == 0 then vim.uv.fs_unlink(path) end
+              end,
+            })
           end,
         })
 

@@ -636,6 +636,7 @@ in
 
   custom.keys.commands = {
     terminal = "uwsm app -- ghostty";
+    terminalSessionPicker = "${config.custom.keys.commands.terminal} -e ${lib.getExe config.custom.zellij.launcher}";
     menu = "rofi -show drun -run-command 'uwsm app -- {cmd}'";
     windows = "rofi -show window -run-command 'uwsm app -- {cmd}'";
     clipboard = "clipboard-menu";

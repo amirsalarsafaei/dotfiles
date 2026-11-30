@@ -58,7 +58,7 @@ Singleton {
             if (claimed.has(key))
                 continue;
             result.push(agents.describe("pane:" + key, {
-                state: "idle",
+                state: pane.variant.includes("codex") ? "unknown" : "idle",
                 variant: pane.variant,
                 cwd: pane.cwd,
                 project: String(pane.cwd ?? "").split("/").filter(Boolean).pop() ?? ""
@@ -84,6 +84,8 @@ Singleton {
     }
 
     function tint(status: string): color {
+        if (status === "unknown")
+            return Theme.muted;
         return status === "working" ? Theme.blue : status === "planning" ? Theme.cyan : status === "asking" ? Theme.heat : status === "error" ? Theme.danger : status === "done" ? Qt.tint(Theme.blue, Theme.alpha(Theme.danger, 0.35)) : Theme.good;
     }
 
@@ -113,11 +115,28 @@ Singleton {
         return "";
     }
 
+    function statusOf(s: var, program: var): string {
+        if (program) {
+            const states = { Idle: "ready", Working: "working", Blocked: "asking", Done: "done", Error: "error" };
+            return states[program.state] ?? "unknown";
+        }
+        if (s.state === "unknown" || s.state === "error")
+            return s.state;
+        if (s.state === "waiting")
+            return "asking";
+        if (s.state === "working")
+            return s.mode === "plan" ? "planning" : "working";
+        return s.verb === "done" ? "done" : "ready";
+    }
+
     function describe(id: string, s: var, pane: var): var {
-        const status = s.state === "error" ? "error" : s.state === "waiting" ? "asking" : s.state === "working" ? (s.mode === "plan" ? "planning" : "working") : s.verb === "done" ? "done" : "ready";
-        const activity = [s.verb ?? "", s.object ?? ""].filter(part => part !== "").join(" ");
+        const program = pane?.program;
+        const status = statusOf(s, program);
+        const reasons = { Permission: "needs approval", Question: "has a question", Auth: "needs login" };
+        const activity = program ? (reasons[program.kind] ?? program.msg ?? "") : [s.verb ?? "", s.object ?? ""].filter(part => part !== "").join(" ");
         const variant = String(s.variant ?? pane?.variant ?? "");
-        const name = clean(s.title ?? "") || s.project || clean(pane?.title ?? "") || (variant.includes("codex") ? "codex" : "claude");
+        const thread = program ? String(program.title || pane.title || "").replace(/^[\u2800-\u28ff]\s*/, "").trim() : "";
+        const name = clean(s.title ?? "") || thread || s.project || clean(pane?.title ?? "") || (variant.includes("codex") ? "codex" : "claude");
         return {
             id: id,
             name: name === "Claude Code" ? (s.project || name) : name,
@@ -128,7 +147,7 @@ Singleton {
             variant: variant,
             breed: variant.includes("codex") ? "codex" : variant.includes("deepseek") ? "deepseek" : variant.includes("glm") ? "glm" : "claude",
             realm: agents.realmOf(s),
-            since: s.since ?? s.at ?? 0,
+            since: program?.updated_ms ?? s.since ?? s.at ?? 0,
             started: s.started ?? 0,
             tools: s.tools ?? 0,
             agents: s.agents ?? 0,
@@ -153,7 +172,7 @@ Singleton {
     onTrackedChanged: refresh()
 
     Timer {
-        interval: 30000 * Perf.pollScale
+        interval: (Object.values(agents.live).some(pane => pane.variant.includes("codex")) ? 5000 : 30000) * Perf.pollScale
         repeat: true
         running: agents.watching && !Perf.away
         triggeredOnStart: true
