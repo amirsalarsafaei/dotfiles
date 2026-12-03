@@ -56,7 +56,7 @@ in
     default = "normal";
     description = ''
       Boot-time system profile. "low-power" disables heavy services
-      (ollama, open-webui, grafana, prometheus), switches laptops to TLP
+      (ollama, open-webui), switches laptops to TLP
       with battery-favouring tunings, and tells home-manager to fall back
       to dunst instead of swaync for notifications. "performance" pins
       laptops to the AC-power TLP tunings (performance governor/EPP,
@@ -100,8 +100,6 @@ in
 
     (lib.mkIf isLowPower {
       services = {
-        grafana.enable = lib.mkForce false;
-        prometheus.enable = lib.mkForce false;
         ollama.enable = lib.mkForce false;
         open-webui.enable = lib.mkForce false;
       };

@@ -323,7 +323,6 @@ in
       AQ_DRM_DEVICES = "/dev/dri/card2:/dev/dri/card1";
       WLR_DRM_DEVICES = "/dev/dri/card2:/dev/dri/card1";
     };
-    custom.localMonitoring.enable = false;
   };
 
   specialisation.low-power.configuration = {
@@ -343,8 +342,6 @@ in
       blacklistedKernelModules = blacklistNvidia;
       extraModprobeConfig = lib.concatMapStringsSep "\n" (m: "blacklist ${m}") blacklistNvidia;
     };
-
-    services.prometheus.exporters.nvidia-gpu.enable = lib.mkForce false;
 
     hyprland.monitorConfig = "eDP-1,2880x1800@120,0x0,1.6";
   };

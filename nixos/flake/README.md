@@ -30,7 +30,6 @@ Host-specific settings and specialisations remain under `hosts/<host>/`.
 | Docker networking and user group | `modules/docker.nix` | `virtualisation.docker.enable = true` |
 | Local Kubernetes | `modules/local-kubernetes.nix` | `custom.localKubernetes.enable = true` |
 | PostgreSQL 16 development database | `modules/local-postgresql.nix` | `custom.localPostgresql.enable = true` |
-| Prometheus, exporters, Grafana | `modules/local-monitoring.nix` | `custom.localMonitoring.enable = true` |
 | Shared Ubuntu VM | `modules/ubuntu-vm.nix` | `custom.ubuntuVm.enable = true` |
 
 These enable defaults use `lib.mkDefault`, so a host can disable a feature with a
@@ -38,17 +37,6 @@ normal `false` definition. Importing Docker policy alone does not enable its
 daemon or grant Docker group membership. Disable local Kubernetes too when
 disabling Docker; its existing assertion checks that dependency. Disabling
 PostgreSQL leaves its existing database directory intact.
-
-Monitoring binds Prometheus, its exporters, and Grafana to `127.0.0.1`. It is
-disabled on `t14` and in `g14`'s `on-the-go` specialisation, including exporters
-and target-directory provisioning. The default `g14` profile retains monitoring;
-its `low-power` specialisation omits the NVIDIA exporter.
-
-The existing Grafana signing key and Google credential environment settings still
-need a separate runtime-secret migration. Changing Grafana's key requires
-re-encoding existing data-source credentials. This refactor preserves those values
-and does not rotate credentials or change database versions, state versions,
-package outputs, or input pins.
 
 ## Reusable development environments
 

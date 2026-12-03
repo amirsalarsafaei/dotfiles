@@ -127,7 +127,6 @@ in
   services.journald.settings.Journal.SyncIntervalSec = "5s";
 
   virtualisation.docker.enableOnBoot = false;
-  custom.localMonitoring.enable = false;
   services.printing.browsed.enable = false;
 
   boot = {

@@ -115,7 +115,6 @@ in
     ../../modules/docker.nix
     ../../modules/home-network.nix
     ../../modules/local-kubernetes.nix
-    ../../modules/local-monitoring.nix
     ../../modules/local-postgresql.nix
     ../../modules/personal.nix
     ../../modules/power-profile.nix
@@ -126,7 +125,6 @@ in
     virtualisation.docker.enable = lib.mkDefault true;
     custom = {
       localKubernetes.enable = lib.mkDefault true;
-      localMonitoring.enable = lib.mkDefault true;
       localPostgresql.enable = lib.mkDefault true;
       ubuntuVm.enable = lib.mkDefault true;
     };

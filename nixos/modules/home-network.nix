@@ -104,7 +104,7 @@ let
     ${lib.optionalString mqtt.enable ''
       ${loadMqttCreds}
       ${mqttPubInvocation}
-      mosquitto_pub "''${mqtt_pub_args[@]}" -r -t ${lib.escapeShellArg stateTopic} -m "$state" \
+      timeout 10 mosquitto_pub "''${mqtt_pub_args[@]}" -r -t ${lib.escapeShellArg stateTopic} -m "$state" \
         || logger -t at-home "mqtt publish failed (state=$state)"
     ''}
   '';
@@ -306,9 +306,7 @@ in
 
     systemd.services.at-home-mqtt-discovery = lib.mkIf mqtt.enable {
       description = "Publish HA MQTT discovery for at-home device_tracker";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      wantedBy = [ "multi-user.target" ];
+      wantedBy = [ "at-home.target" ];
       path = [
         pkgs.mosquitto
         pkgs.coreutils
@@ -316,26 +314,15 @@ in
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        Restart = "on-failure";
-        RestartSec = "30s";
       };
       script = ''
         set -u
         ${loadMqttCreds}
         ${mqttPubInvocation}
-        mosquitto_pub "''${mqtt_pub_args[@]}" -r \
+        timeout 10 mosquitto_pub "''${mqtt_pub_args[@]}" -r \
           -t ${lib.escapeShellArg discoveryTopic} \
           -m ${lib.escapeShellArg discoveryPayload} \
           || echo "at-home: discovery publish failed (broker unreachable?)" >&2
-
-        if systemctl is-active --quiet at-home.target; then
-          state=home
-        else
-          state=not_home
-        fi
-        mosquitto_pub "''${mqtt_pub_args[@]}" -r \
-          -t ${lib.escapeShellArg stateTopic} -m "$state" \
-          || echo "at-home: state publish failed (broker unreachable?)" >&2
       '';
     };
   };

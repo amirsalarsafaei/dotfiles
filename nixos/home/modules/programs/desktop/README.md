@@ -461,12 +461,6 @@ running while nothing changes drains the battery.
 
 ## Reliability
 
-- Local monitoring lives in `modules/local-monitoring.nix`. Prometheus, its
-  exporters, and Grafana bind to loopback. `custom.localMonitoring.enable = false`
-  disables the whole stack, including exporters; both `t14` and `g14`'s
-  `on-the-go` specialisation select this. Desktop networking and local PostgreSQL
-  are owned separately by `modules/desktop-networking.nix` and
-  `modules/local-postgresql.nix`.
 - GNOME Keyring is the desktop Secret Service on `g14` and `t14`, enabled by
   the NixOS desktop profile. Its module supplies the daemon, GCR 3 unlock
   prompt, D-Bus activation and memory-locking wrapper. GCR 4 remains available
