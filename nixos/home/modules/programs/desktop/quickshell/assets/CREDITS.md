@@ -1,5 +1,9 @@
 # Texture credits
 
+- `pusheen.png`: Pusheen by Claire Belton and Andrew Duff, from PNGimg
+  (https://pngimg.com/uploads/pusheen/pusheen_PNG43.png), offered there for
+  personal, non-commercial use. Cropped to its alpha bounds and remapped to the
+  Slate theme's blue-gray luminance ramp for the desktop pet.
 - `earth.jpg`: channels packed, cropped to 18°N–82°N, 8192×1456, JPEG 4:4:4.
   - Red, city lights: NASA Earth Observatory, Black Marble 2016 (https://earthobservatory.nasa.gov/features/NightLights), public domain. Point lights isolated with a top-hat filter so moonlit terrain does not glow.
   - Green, clouds: Solar System Scope 8k Earth clouds (https://www.solarsystemscope.com/textures/), CC BY 4.0.

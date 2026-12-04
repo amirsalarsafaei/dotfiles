@@ -649,6 +649,8 @@ let
         readonly property string workNetDir: "${lib.optionalString config.custom.work.enable config.custom.work.networkStateDir}"
         readonly property string uwsm: "${lib.getExe (osConfig.programs.uwsm.package or pkgs.uwsm)}"
         readonly property string terminal: "${lib.getExe config.programs.ghostty.package}"
+        readonly property string xdgOpen: "${lib.getExe' pkgs.xdg-utils "xdg-open"}"
+        readonly property bool work: ${lib.boolToString config.custom.work.enable}
         readonly property string user: "${config.home.username}"
         readonly property string host: "${osConfig.networking.hostName or "nixos"}"
         readonly property var scenes: ${builtins.toJSON scenes.names}
@@ -683,7 +685,7 @@ let
         cp ${themeQml} $out/Theme.qml
         cp ${sysQml} $out/Sys.qml
         cp ${shaders}/*.qsb $out/shaders/
-        cp ${./assets}/*.jpg $out/textures/
+        cp ${./assets}/*.jpg ${./assets}/*.png $out/textures/
 
         export HOME=$TMPDIR
         lint=$TMPDIR/lint

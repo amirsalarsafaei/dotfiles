@@ -621,4 +621,19 @@ PanelWindow {
         color: Perf.eco ? Theme.good : Theme.secondary
         opacity: scene.board ? 0.8 : 0.625 + 0.375 * Math.cos(Math.PI * scene.time / 1.8)
     }
+
+    Pusheen {
+        id: pusheen
+
+        unit: wall.height / (scene.board ? 1700 : 1440)
+        active: wall.alive
+        visible: !wall.overlay
+        opacity: scene.board ? 0.72 : 1
+        x: Math.round(wall.width - width - (scene.board ? 40 : 64) * unit)
+        y: Math.round(wall.height - height - (scene.board ? 36 : 64) * unit)
+        onActivated: Quickshell.execDetached([
+            Sys.xdgOpen,
+            Sys.work ? "https://web.telegram.org/a/#?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3Dfatemetmhr" : "tg://resolve?domain=fatemetmhr"
+        ])
+    }
 }
