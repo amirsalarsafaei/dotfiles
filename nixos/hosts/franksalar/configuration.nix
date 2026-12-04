@@ -15,8 +15,20 @@
 
   programs.command-not-found.enable = false;
 
+  nix.settings = {
+    extra-substituters = [ "https://amirsalarsafaei-com.cachix.org" ];
+    extra-trusted-public-keys = [
+      "amirsalarsafaei-com.cachix.org-1:Iv+YQDsg0p8Jjvl+ODMgCTpLw2lRMQ6SvFneJgLwfRg="
+    ];
+  };
+
+  virtualisation.docker.enable = true;
+
+  environment.systemPackages = [ pkgs.docker-compose ];
+
+
   services.amirsalarsafaei-com = {
-    enable = true;
+    enable = false;
     domain = "amirsalarsafaei.com";
 
     authToken = secrets.amirsalarsafaeiCom.authToken;
@@ -46,6 +58,7 @@
 
   services.openssh.ports = lib.mkForce [ 2222 ];
   networking.firewall.allowedTCPPorts = [
+    22
     2222
     2223
   ];

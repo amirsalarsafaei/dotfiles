@@ -30,11 +30,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1786005451,
-        "narHash": "sha256-tJUGS3kXIjt2rD+Mt6AKkE8+kalWOKPXqfwpDJZCbBI=",
+        "lastModified": 1795019225,
+        "narHash": "sha256-9d0dQV8DitBDpuauMzOxXJIM0KBsfZ9fPijTZe30/l8=",
         "owner": "amirsalarsafaei",
         "repo": "amirsalarsafaei.com",
-        "rev": "c6897eee43c879086a84273ef02a112ed404252e",
+        "rev": "1e7fec0ab1d3f0672ac5d0a556ba1bb2a1d199f9",
         "type": "github"
       },
       "original": {

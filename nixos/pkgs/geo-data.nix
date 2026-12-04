@@ -15,7 +15,7 @@ let
       version = "unstable";
       name = file;
       src = fetchurl {
-        url = "https://raw.githubusercontent.com/Chocolate4U/Iran-v2ray-rules/release/${file}";
+        url = "https://raw.githubusercontent.com/Chocolate4U/Iran-v2ray-rules/501709f8f83d52544908f1212c858b034e0ca4a4/${file}";
         inherit hash;
       };
       dontUnpack = true;
@@ -30,12 +30,12 @@ in
   geoip = mkGeoData {
     name = "geoip";
     file = "geoip.dat";
-    hash = "sha256-wps0qcHeNZaChqR+VA1TSzBj5QsGShkHOsfRPMIYV+E=";
+    hash = "sha256-CDzQev6WjfotDjzz2ngDcuo8orpjntM7G1oPEzaIiEo=";
   };
 
   geosite = mkGeoData {
     name = "geosite";
     file = "geosite.dat";
-    hash = "sha256-qZb0BtlF1XvQeabezrEtqpZeftJjVDf+mNNPcFXEHIc=";
+    hash = "sha256-/CwXQuqk9b5NfFxvYlapRaFpUIhvLKXruEKp8g/Glvw=";
   };
 }
