@@ -1063,19 +1063,6 @@ in
         desc = "Toggle the Zellij inbox for Claude, Codex and other pane activity";
         group = "Session & tools";
       })
-      (zbind {
-        on = on.none K.y;
-        run = [
-          ''
-            LaunchOrFocusPlugin "harpoon" {
-                floating true
-                move_to_focused_tab true
-            };''
-          ''SwitchToMode "Normal";''
-        ];
-        desc = "Harpoon — pin panes, jump straight back to one";
-        group = "Session & tools";
-      })
     ];
 
     paneMode =

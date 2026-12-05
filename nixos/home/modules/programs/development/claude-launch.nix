@@ -68,23 +68,20 @@ in
 
   tuiParserText =
     mkFlagParser {
-      flag = "--tui";
-      resultVar = "_claude_tui";
+      flag = "--no-tui";
+      resultVar = "_claude_no_tui";
     }
     + ''
-      if [ "$_claude_tui" -eq 1 ]; then
-        for _claude_tui_arg in "$@"; do
-          case "$_claude_tui_arg" in
-            --) break ;;
-            -p | --print | --print=*)
-              printf '%s: --tui cannot be combined with --print\n' "$0" >&2
-              exit 2
-              ;;
-          esac
-        done
-        unset _claude_tui_arg
-        export CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=0
-        export CLAUDE_CODE_NO_FLICKER=1
+      for _claude_tui_arg in "$@"; do
+        case "$_claude_tui_arg" in
+          --) break ;;
+          -p | --print | --print=*) _claude_no_tui=1; break ;;
+        esac
+      done
+      unset _claude_tui_arg
+      if [ "$_claude_no_tui" -eq 1 ]; then
+        export CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1
+        export CLAUDE_CODE_NO_FLICKER=0
       fi
     '';
 }

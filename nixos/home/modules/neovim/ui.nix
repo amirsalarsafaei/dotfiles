@@ -143,6 +143,7 @@ in
               dashboard.button("n", " " .. " New file", "<cmd>ene<CR>"),
               dashboard.button("r", " " .. " Recent files", "<cmd>Telescope oldfiles<CR>"),
               dashboard.button("g", " " .. " Find text", "<cmd>Telescope live_grep<CR>"),
+              dashboard.button("SPC f k", "  Find a keybinding"),
               dashboard.button("c", " " .. " Config", "<cmd>e $MYVIMRC<CR>"),
               dashboard.button("s", " " .. " Restore Session", [[<cmd>lua require("persistence").load()<CR>]]),
               dashboard.button("q", " " .. " Quit", "<cmd>qa<CR>"),

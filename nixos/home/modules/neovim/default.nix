@@ -83,12 +83,11 @@ in
         signcolumn = "yes";
         swapfile = false;
         undofile = true;
-        undodir.__raw = ''vim.fn.stdpath("state") .. "/undo"'';
         splitright = true;
         splitbelow = true;
         synmaxcol = 240;
         updatetime = 250;
-        timeoutlen = 300;
+        timeoutlen = 800;
         ttimeoutlen = 10;
         splitkeep = "screen";
         smoothscroll = true;
@@ -107,7 +106,6 @@ in
         fillchars = {
           eob = " ";
         };
-        shell = "zsh";
       };
 
       extraConfigLuaPre = ''
@@ -117,32 +115,27 @@ in
 
         vim.filetype.add({
           pattern = {
-            [".*/templates/.*%.ya?ml"] = "helm",
-            [".*/templates/.*%.tpl"] = "helm",
-            [".*/templates/.*%.txt"] = "helm",
             [".*/helmfile%.ya?ml"] = "helm",
             [".*%.ya?ml%.gotmpl"] = "helm",
           },
           extension = {
-            tpl = "helm",
+            service = function(_, buf)
+              for _, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, 100, false)) do
+                local section = line:match("^%s*%[([^%]]+)%]%s*$")
+                if section then
+                  if section == "Unit" or section == "Service" or section == "Install" then
+                    return "systemd"
+                  end
+                  return nil
+                end
+              end
+            end,
           },
         })
 
-        local function is_helm_template(bufnr)
-          local name = vim.api.nvim_buf_get_name(bufnr)
-          if name:match("/templates/.*%.ya?ml$") or name:match("/templates/.*%.tpl$") then
-            return true
-          end
-
-          local ok, lines = pcall(vim.api.nvim_buf_get_lines, bufnr, 0, math.min(80, vim.api.nvim_buf_line_count(bufnr)), false)
-          if not ok then
-            return false
-          end
-
-          return table.concat(lines, "\n"):match("{{") ~= nil
+        function _G.nvim_is_helm_template(bufnr)
+          return vim.bo[bufnr].filetype:find("helm", 1, true) ~= nil
         end
-
-        _G.nvim_is_helm_template = is_helm_template
 
         vim.api.nvim_create_user_command("FormatDisable", function(args)
           if args.bang then

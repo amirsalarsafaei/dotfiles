@@ -34,11 +34,20 @@ in
           };
         };
         fugitive.enable = true;
-        diffview.enable = true;
+        diffview = {
+          enable = true;
+          settings = {
+            enhanced_diff_hl = true;
+            view.default.winbar_info = true;
+            view.file_history.winbar_info = true;
+            file_panel.win_config.width = 26;
+          };
+        };
       };
 
       keymaps = [
         (normalKeymap "<leader>gd" "<cmd>DiffviewOpen<CR>" { desc = "Diffview: working tree"; })
+        (normalKeymap "<leader>gi" "<cmd>tab Git<CR>" { desc = "Git status and inline diffs"; })
         (normalKeymap "<leader>gq" "<cmd>DiffviewClose<CR>" { desc = "Diffview: close"; })
         (normalKeymap "<leader>gr" "<cmd>DiffviewOpen origin/HEAD...HEAD<CR>" {
           desc = "Diffview: review branch vs origin/HEAD";

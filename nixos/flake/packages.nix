@@ -12,7 +12,6 @@ in
   airpods-tui = pkgs.callPackage ../pkgs/airpods-tui.nix { };
   clip-image = pkgs.callPackage ../pkgs/clip-image.nix { };
   defguard-client = pkgs.callPackage ../pkgs/defguard-client.nix { };
-  zellij-harpoon = zellijExtraPlugins.harpoon;
   zellij-tabula = zellijExtraPlugins.tabula;
   nvim-base64 = neovimPlugins.base64Plugin;
   nvim-platformio-lua = neovimPlugins.platformioPlugin;

@@ -80,11 +80,6 @@ in
           "ChangeApplicationState"
           "WriteToStdin"
         ];
-        "harpoon.wasm" = [
-          "RunCommands"
-          "ReadApplicationState"
-          "ChangeApplicationState"
-        ];
         "tabula.wasm" = [
           "ReadApplicationState"
           "ChangeApplicationState"
@@ -110,7 +105,6 @@ in
     plugins = [
       pkgs.zellijPlugins.zjstatus
       pkgs.zellijPlugins.vim-zellij-navigator
-      zellijExtraPlugins.harpoon
       zellijExtraPlugins.tabula
     ];
 

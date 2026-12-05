@@ -41,6 +41,16 @@ in
           command = "checktime",
         })
 
+        autocmd("BufEnter", {
+          group = general,
+          desc = "Refresh files changed outside the editor",
+          callback = function(ev)
+            if vim.bo[ev.buf].buftype == "" and not vim.bo[ev.buf].modified then
+              vim.cmd.checktime(tostring(ev.buf))
+            end
+          end,
+        })
+
         autocmd("VimResized", {
           group = general,
           desc = "Resize splits on window resize",

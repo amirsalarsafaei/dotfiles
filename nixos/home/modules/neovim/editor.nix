@@ -8,6 +8,9 @@ let
   cfg = config.custom.neovim;
   helpers = import ./lib.nix { inherit lib config; };
   inherit (helpers) mkKeymap normalKeymap;
+  pickerKey =
+    key: picker: desc:
+    normalKeymap key "<cmd>Telescope ${picker}<CR>" { inherit desc; };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -34,6 +37,24 @@ in
         (normalKeymap "<leader>xt" "<cmd>Trouble todo toggle<CR>" { desc = "TODOs (Trouble)"; })
         (normalKeymap "<leader>ft" "<cmd>TodoTelescope<CR>" { desc = "Find TODOs"; })
         (normalKeymap "<leader>fp" "<cmd>Telescope zoxide list<CR>" { desc = "Switch project (zoxide)"; })
+        (pickerKey "<leader>ff" "find_files" "Find a file")
+        (pickerKey "<leader>fg" "live_grep" "Search project text")
+        (pickerKey "<leader>fw" "grep_string" "Find word under cursor in project")
+        (pickerKey "<leader>fb" "buffers" "Switch buffer")
+        (pickerKey "<leader>fr" "oldfiles" "Open a recent file")
+        (pickerKey "<leader>fh" "help_tags" "Search help")
+        (pickerKey "<leader>fc" "commands" "Find a command")
+        (pickerKey "<leader>fk" "keymaps" "Find a keybinding")
+        (pickerKey "<leader>fd" "diagnostics" "Find diagnostics")
+        (pickerKey "<leader>fs" "lsp_document_symbols" "Find a symbol in this file")
+        (pickerKey "<leader>fS" "lsp_dynamic_workspace_symbols" "Find a symbol in the workspace")
+        (pickerKey "<leader>f." "resume" "Resume last picker")
+        (pickerKey "<leader>f/" "current_buffer_fuzzy_find" "Find text in this buffer")
+        (pickerKey "<leader>gc" "git_commits" "Browse Git commits")
+        (pickerKey "<leader>gs" "git_status" "Browse changed files")
+        (pickerKey "<leader>H/" "search_history" "Recall a search")
+        (pickerKey "<leader>H:" "command_history" "Recall a command")
+        (pickerKey "<leader>Hj" "jumplist" "Return to a jump location")
 
         (normalKeymap "<leader>qs" { __raw = ''function() require("persistence").load() end''; } {
           desc = "Restore Session";
@@ -55,25 +76,6 @@ in
           __raw = ''function() require("todo-comments").jump_prev() end'';
         } { desc = "Prev TODO"; })
 
-        (normalKeymap "<leader>A" {
-          __raw = ''function() require("harpoon"):list():add() end'';
-        } { desc = "Harpoon add file"; })
-        (normalKeymap "<C-e>" {
-          __raw = ''
-            function()
-              local harpoon = require("harpoon")
-              harpoon.ui:toggle_quick_menu(harpoon:list())
-            end
-          '';
-        } { desc = "Harpoon menu"; })
-      ]
-      ++ map (
-        i:
-        normalKeymap "<C-${toString i}" {
-          __raw = ''function() require("harpoon"):list():select(${toString i}) end'';
-        } { desc = "Harpoon file ${toString i}"; }
-      ) (lib.range 1 5)
-      ++ [
         (normalKeymap "<leader>R" { __raw = ''function() require("spectre").toggle() end''; } {
           desc = "Toggle Spectre";
         })
@@ -377,7 +379,7 @@ in
         which-key = {
           enable = true;
           settings = {
-            delay = 300;
+            delay = 200;
             icons = {
               mappings = true;
               keys = { };
@@ -410,6 +412,10 @@ in
               {
                 __unkeyed-1 = "<leader>h";
                 group = "git hunks";
+              }
+              {
+                __unkeyed-1 = "<leader>H";
+                group = "history";
               }
               {
                 __unkeyed-1 = "<leader>p";
@@ -515,8 +521,11 @@ in
               };
               path_display = [ "truncate" ];
               preview.treesitter = false;
+              history.limit = 500;
               mappings = {
                 i = {
+                  "<M-p>".__raw = ''require("telescope.actions").cycle_history_prev'';
+                  "<M-n>".__raw = ''require("telescope.actions").cycle_history_next'';
                   "<C-k>".__raw = ''require("telescope.actions").move_selection_previous'';
                   "<C-j>".__raw = ''require("telescope.actions").move_selection_next'';
                   "<C-u>".__raw = ''require("telescope.actions").preview_scrolling_up'';
@@ -531,6 +540,21 @@ in
               };
             };
             pickers = {
+              live_grep = {
+                prompt_title = "Live grep (Alt-p / Alt-n for history)";
+                attach_mappings.__raw = ''
+                  function()
+                    local state = require("telescope.actions.state")
+                    require("telescope.actions").close:enhance({
+                      pre = function(buf)
+                        local picker = state.get_current_picker(buf)
+                        state.get_current_history():append(picker:_get_prompt(), picker)
+                      end,
+                    })
+                    return true
+                  end
+                '';
+              };
               find_files.find_command = [
                 "rg"
                 "--files"
@@ -548,31 +572,12 @@ in
               };
             };
           };
-          keymaps = {
-            "<leader>ff" = "find_files";
-            "<leader>fg" = "live_grep";
-            "<leader>fw" = "grep_string";
-            "<leader>fb" = "buffers";
-            "<leader>fr" = "oldfiles";
-            "<leader>fh" = "help_tags";
-            "<leader>fc" = "commands";
-            "<leader>fk" = "keymaps";
-            "<leader>fd" = "diagnostics";
-            "<leader>fs" = "lsp_document_symbols";
-            "<leader>fS" = "lsp_dynamic_workspace_symbols";
-            "<leader>f." = "resume";
-            "<leader>f/" = "current_buffer_fuzzy_find";
-            "<leader>gc" = "git_commits";
-            "<leader>gs" = "git_status";
-          };
         };
 
         nvim-tree = {
           enable = true;
           openOnSetup = false;
           settings = {
-            hijack_directories.enable = false;
-            hijack_netrw = false;
             view = {
               width = 35;
               relativenumber = true;
@@ -698,10 +703,17 @@ in
           ];
         };
         refactoring.enable = true;
-        harpoon.enable = true;
         spectre.enable = true;
         smart-splits = {
           enable = true;
+          package = pkgs.vimUtils.buildVimPlugin {
+            inherit (pkgs.stable.vimPlugins.smart-splits-nvim)
+              pname
+              version
+              src
+              nvimSkipModules
+              ;
+          };
           settings = {
             ignored_filetypes = [
               "nofile"

@@ -24,18 +24,6 @@ let
     };
 in
 {
-  harpoon = mkPlugin {
-    pname = "harpoon";
-    version = "0.3.0";
-    url = "https://github.com/Nacho114/harpoon/releases/download/v0.3.0/harpoon.wasm";
-    hash = "sha256-f4z1enHx27vRFTN6MWOHgNfhjpuHbe8cgclwGIyqMvI=";
-    meta = {
-      description = "Zellij plugin for quickly searching and switching between tabs/panes";
-      homepage = "https://github.com/Nacho114/harpoon";
-      license = lib.licenses.mit;
-    };
-  };
-
   tabula = mkPlugin {
     pname = "zellij-tabula";
     version = "0.5.0";

@@ -185,7 +185,10 @@ lib.mkIf config.isWork {
       };
     in
     {
-      imports = [ ../private/work/codex.nix ];
+      imports = [
+        ../private/work/codex.nix
+        ../private/work/editor.nix
+      ];
 
       home = {
         sessionPath = [ "${config.home.homeDirectory}/divar/devar/bin" ];
@@ -225,6 +228,7 @@ lib.mkIf config.isWork {
 
       custom = {
         claudeCode = {
+          enablePersonalDeepseek = true;
           planner.enable = true;
           sandbox.enable = true;
         };

@@ -1,11 +1,13 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
 }:
 let
   cfg = config.custom.neovim;
+  nixOptions = "(import ${inputs.nixpkgs}/nixos { configuration.imports = [ ${inputs.home-manager}/nixos ]; }).options";
 
   helpers = import ./lib.nix { inherit lib config; };
   inherit (helpers) normalKeymap;
@@ -76,7 +78,6 @@ in
               enable = true;
               settings.gopls = {
                 codelenses = {
-                  gc_details = true;
                   generate = true;
                   regenerate_cgo = true;
                   run_govulncheck = true;
@@ -93,32 +94,30 @@ in
                   parameterNames = true;
                   rangeVariableTypes = true;
                 };
-                analyses = {
-                  nilness = true;
-                  unusedparams = true;
-                  unusedwrite = true;
-                  useany = true;
-                  yield = true;
-                  waitgroup = true;
-                };
-                staticcheck = true;
                 directoryFilters = [
                   "-.git"
                   "-.vscode"
                   "-.idea"
                   "-.vscode-test"
-                  "-node_modules"
+                  "-**/node_modules"
                   "-.nvim"
                 ];
                 semanticTokens = true;
               };
             };
-            golangci_lint_ls.enable = true;
+            golangci_lint_ls = {
+              enable = true;
+              autostart = false;
+            };
             nixd = {
               enable = true;
               settings = {
-                nixpkgs.expr = "import ${pkgs.path} { }";
-                formatting.command = [ "nixfmt" ];
+                nixpkgs.expr = "import ${inputs.nixpkgs} { }";
+                options = {
+                  nixos.expr = nixOptions;
+                  home-manager.expr = "${nixOptions}.home-manager.users.type.getSubOptions []";
+                };
+                formatting.command = [ (lib.getExe pkgs.nixfmt) ];
               };
             };
             pyright.enable = true;
@@ -143,7 +142,11 @@ in
             docker_compose_language_service.enable = true;
             bashls.enable = true;
             sqls.enable = true;
-            systemd_ls.enable = true;
+            systemd_lsp = {
+              enable = true;
+              package = pkgs.systemd-language-server;
+              cmd = [ (lib.getExe pkgs.systemd-language-server) ];
+            };
             clangd = {
               enable = true;
               filetypes = [
@@ -174,6 +177,12 @@ in
               "<leader>cq" = "setloclist";
             };
             extra = [
+              (normalKeymap "<leader>ci" { __raw = "vim.lsp.buf.incoming_calls"; } {
+                desc = "Find callers of this symbol";
+              })
+              (normalKeymap "<leader>co" { __raw = "vim.lsp.buf.outgoing_calls"; } {
+                desc = "Find calls from this symbol";
+              })
               {
                 mode = "n";
                 key = "[d";

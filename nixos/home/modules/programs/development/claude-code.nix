@@ -462,7 +462,7 @@ let
       ${lib.concatStringsSep "\n" (
         map (
           v: "        ${v.name}) printf '%s' ${lib.escapeShellArg (lib.getExe' v.bin v.name)} ;;"
-        ) resurrectVariants
+        ) launcherVariants
       )}
         esac
       }
@@ -553,13 +553,14 @@ let
     unset _claude_effort
   '';
 
-  workClaudeConfigDir = "${config.home.homeDirectory}/.config/work-claude";
-  glmClaudeConfigDir = "${config.home.homeDirectory}/.config/glm-claude";
-  deepseekClaudeConfigDir = "${config.home.homeDirectory}/.config/deepseek-claude";
-  kimiClaudeConfigDir = "${config.home.homeDirectory}/.config/kimi-claude";
-  personalClaudeConfigDir = "${config.home.homeDirectory}/.config/personal-claude";
-  personalDeepseekClaudeConfigDir = "${config.home.homeDirectory}/.config/personal-deepseek-claude";
-  orcaClaudeConfigDir = "${config.home.homeDirectory}/.config/orca-claude";
+  variantConfigDir = name: "${config.home.homeDirectory}/.config/${name}";
+  workClaudeConfigDir = variantConfigDir "work-claude";
+  glmClaudeConfigDir = variantConfigDir "glm-claude";
+  deepseekClaudeConfigDir = variantConfigDir "deepseek-claude";
+  kimiClaudeConfigDir = variantConfigDir "kimi-claude";
+  personalClaudeConfigDir = variantConfigDir "personal-claude";
+  personalDeepseekClaudeConfigDir = variantConfigDir "personal-deepseek-claude";
+  orcaClaudeConfigDir = variantConfigDir "orca-claude";
 
   workClaudeSharedDir = "${config.home.homeDirectory}/.config/work-claude-shared";
   personalClaudeSharedDir = "${config.home.homeDirectory}/.config/personal-claude-shared";
@@ -810,8 +811,8 @@ let
     launch.mkCompletion (
       [
         {
-          flag = "--tui";
-          desc = "enable the interactive alternate-screen UI for this launch";
+          flag = "--no-tui";
+          desc = "disable the alternate-screen UI for this launch";
         }
         {
           flag = "--effort";
@@ -926,10 +927,10 @@ let
 
   pluginSettingsArgText = ''
     _claude_extra_args=()
-    if [ "$_claude_tui" -eq 1 ]; then
-      _claude_plugin_env+=("CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=0" "CLAUDE_CODE_NO_FLICKER=1")
+    if [ "$_claude_no_tui" -eq 1 ]; then
+      _claude_plugin_env+=("CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1" "CLAUDE_CODE_NO_FLICKER=0")
     fi
-    unset _claude_tui
+    unset _claude_no_tui
     if [ "''${#_claude_plugin_flags[@]}" -gt 0 ] || [ "''${#_claude_plugin_env[@]}" -gt 0 ]; then
       _claude_settings_file="''${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
       if [ ! -s "$_claude_settings_file" ]; then
@@ -1659,7 +1660,7 @@ let
         authVar = "ANTHROPIC_API_KEY";
       }}
       export CLAUDE_VARIANT_NAME="gap-claude"
-      export CLAUDE_CONFIG_DIR="${config.home.homeDirectory}/.config/gap-claude"
+      export CLAUDE_CONFIG_DIR="${variantConfigDir "gap-claude"}"
       export ANTHROPIC_BASE_URL="https://api.gapgpt.app/"
       ${customProviderAutoModeText null}
       ${commonParserText}
@@ -1704,7 +1705,7 @@ let
     text = ''
       ${sessionMarkerText}
       export CLAUDE_VARIANT_NAME="local-claude"
-      export CLAUDE_CONFIG_DIR="${config.home.homeDirectory}/.config/local-claude"
+      export CLAUDE_CONFIG_DIR="${variantConfigDir "local-claude"}"
       export ANTHROPIC_BASE_URL="${localAnthropicBaseUrl}"
       export ANTHROPIC_AUTH_TOKEN="${localProxyKey}"
       export ANTHROPIC_MODEL="${localModel}"
@@ -2157,7 +2158,7 @@ let
 
   pickerTags = map (v: v.tag) pickerVariants;
 
-  resurrectVariants =
+  launcherVariants =
     pickerVariants
     ++ lib.optional (cfg.enable && cfg.enableLocal) (
       pickerEntry "local" "local-claude" "local LiteLLM proxy" localClaude
@@ -2199,10 +2200,14 @@ in
   options.custom.claudeCode = {
     enable = lib.mkEnableOption "Install claude-code and the gap-claude wrapper";
 
-    alternateScreen = lib.mkEnableOption ''
-      Claude Code's interactive alternate-screen UI by default.
-      Every variant also accepts --tui to enable it for a single launch
-    '';
+    alternateScreen = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Enable Claude Code's alternate-screen UI for interactive sessions.
+        Pass --no-tui to any variant to disable it for one launch.
+      '';
+    };
     workEnvironment = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };
@@ -2897,12 +2902,11 @@ in
       default = map (v: {
         inherit (v) tag name desc;
         command = lib.getExe' v.bin v.name;
-      }) pickerVariants;
+        configDir = variantConfigDir v.name;
+      }) launcherVariants;
       description = ''
-        The enabled variants the `claude` picker offers, each with its tag,
-        launcher name, description and absolute launcher path. Consumed by
-        home/modules/neovim/tools.nix so the Neovim Claude Code integration can
-        start a specific variant instead of the interactive picker.
+        Enabled Claude launchers with their absolute executable and profile directory
+        for editor integration.
       '';
     };
   };

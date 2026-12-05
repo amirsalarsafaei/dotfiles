@@ -6,6 +6,7 @@
 }:
 let
   cfg = config.custom.neovim;
+  claudeEnabled = cfg.features.ai && (config.custom.claudeCode.enable or false);
 
   helpers = import ./lib.nix { inherit lib config; };
   inherit (helpers) mkKeymap normalKeymap;
@@ -47,19 +48,20 @@ in
                 if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then
                   return
                 end
-                if vim.bo[bufnr].filetype:match("helm") or _G.nvim_is_helm_template(bufnr) then
+                if _G.nvim_is_helm_template(bufnr) then
                   return
                 end
                 return { timeout_ms = 3000, lsp_format = "fallback" }
               end
             '';
             formatters_by_ft = {
+              nix = [ "nixfmt" ];
               lua = [ "stylua" ];
               c = [ "clang-format" ];
               cpp = [ "clang-format" ];
               go = [
                 "gofmt"
-                "goimports_reviser"
+                "goimports-reviser"
               ];
               python = [
                 "ruff_organize_imports"
@@ -86,31 +88,22 @@ in
                 "2"
                 "-ci"
               ];
-              goimports_reviser.prepend_args = [
-                "-company-prefixes"
-                "git.divar.cloud/divar"
-              ];
-              sqlfluff.args.__raw = ''
-                function()
-                  local args = { "format", "--dialect", "postgres" }
-                  if vim.fn.filereadable(vim.fn.getcwd() .. "/.sqlfluff") == 1 then
-                    vim.list_extend(args, { "--config", "$ROOT/.sqlfluff" })
-                  end
-                  vim.list_extend(args, { "-" })
-                  return args
-                end
-              '';
+              sqlfluff = {
+                require_cwd = false;
+                args = [
+                  "format"
+                  "--dialect"
+                  "postgres"
+                  "-"
+                ];
+              };
             };
           };
         };
 
         lint = {
           enable = true;
-          autoCmd.event = [
-            "BufReadPost"
-            "BufWritePost"
-            "InsertLeave"
-          ];
+          autoCmd.event = "BufWritePost";
           lintersByFt = {
             yaml = [ "yamllint" ];
             dockerfile = [ "hadolint" ];
@@ -176,13 +169,22 @@ in
           };
         };
 
-        claudecode = lib.mkIf (cfg.features.ai && config.custom.claudeCode.enable) {
+        claudecode = lib.mkIf claudeEnabled {
           enable = true;
-          settings.diff_opts.auto_close_on_accept = true;
+          settings = {
+            auto_start = false;
+            terminal_cmd = (builtins.head config.custom.claudeCode.variants).command;
+            terminal.provider = "none";
+            connection_timeout = 60000;
+            queue_timeout = 60000;
+            diff_opts.auto_close_on_accept = true;
+          };
         };
       };
 
-      globals.claude_variants = lib.mkIf (cfg.features.ai && config.custom.claudeCode.enable) (config.custom.claudeCode.variants or [ ]);
+      dependencies.claude-code.enable = lib.mkIf claudeEnabled false;
+      globals.claude_variants = lib.mkIf claudeEnabled config.custom.claudeCode.variants;
+      extraConfigLuaPost = lib.optionalString claudeEnabled (builtins.readFile ./claude-profiles.lua);
 
       keymaps = [
         (normalKeymap "<leader>W" "<cmd>SudaWrite<CR>" { desc = "Write file with sudo"; })
@@ -196,7 +198,7 @@ in
         (normalKeymap "<leader>tf" "<cmd>ToggleTerm direction=float<CR>" { desc = "Terminal float"; })
         (mkKeymap [ "n" "t" ] "<C-\\>" "<cmd>ToggleTerm<CR>" { desc = "Toggle terminal"; })
       ]
-      ++ lib.optionals cfg.features.ai [
+      ++ lib.optionals claudeEnabled [
         (normalKeymap "<leader>ac" "<cmd>ClaudeCode<CR>" { desc = "Claude Code: toggle"; })
         (normalKeymap "<leader>af" "<cmd>ClaudeCodeFocus<CR>" { desc = "Claude Code: focus"; })
         (mkKeymap [ "n" "v" ] "<leader>as" "<cmd>ClaudeCodeSend<CR>" {
@@ -204,34 +206,8 @@ in
         })
         (normalKeymap "<leader>aa" "<cmd>ClaudeCodeDiffAccept<CR>" { desc = "Claude Code: accept diff"; })
         (normalKeymap "<leader>ad" "<cmd>ClaudeCodeDiffDeny<CR>" { desc = "Claude Code: reject diff"; })
-        (normalKeymap "<leader>av" {
-          __raw = ''
-            function()
-              local variants = vim.g.claude_variants or {}
-              if #variants == 0 then
-                vim.notify("No Claude Code variants enabled", vim.log.levels.WARN)
-                return
-              end
-              vim.ui.select(variants, {
-                prompt = "Claude Code variant",
-                format_item = function(variant)
-                  return string.format("%-28s %s", variant.name, variant.desc)
-                end,
-              }, function(choice)
-                if not choice then
-                  return
-                end
-                local terminal = require("claudecode.terminal")
-                if vim.g.claude_variant ~= choice.command and terminal.get_active_terminal_bufnr() then
-                  terminal.close()
-                end
-                vim.g.claude_variant = choice.command
-                terminal.setup({}, choice.command, require("claudecode").state.config.env)
-                terminal.open({}, nil)
-              end)
-            end
-          '';
-        } { desc = "Claude Code: pick variant"; })
+        (normalKeymap "<leader>ab" "<cmd>ClaudeCodeAdd %:p<CR>" { desc = "Claude Code: add current file"; })
+        (normalKeymap "<leader>av" "<cmd>ClaudeCodeProfile<CR>" { desc = "Claude Code: pick variant"; })
       ]
       ++ lib.optionals cfg.features.embedded [
         (normalKeymap "<leader>pb" "<cmd>Piorun<CR>" { desc = "PlatformIO: Build"; })
@@ -246,7 +222,7 @@ in
           __raw = ''
             function()
               local bufnr = vim.api.nvim_get_current_buf()
-              if vim.bo[bufnr].filetype:match("helm") or _G.nvim_is_helm_template(bufnr) then
+              if _G.nvim_is_helm_template(bufnr) then
                 vim.notify("Skipping format for Helm template", vim.log.levels.WARN)
                 return
               end
