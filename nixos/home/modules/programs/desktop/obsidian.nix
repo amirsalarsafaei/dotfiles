@@ -124,6 +124,11 @@ let
         cp ${builtins.toFile "obsidian-homepage-data.json" (builtins.toJSON obsidianHomepageSettings)} $out/data.json
       '';
 
+  pluginSources = {
+    "obsidian-git" = obsidianGitPlugin;
+    "homepage" = obsidianHomepagePlugin;
+  };
+
   extraFiles = {
     "community-plugins.json".text = builtins.toJSON [
       "obsidian-tasks-plugin"
@@ -139,8 +144,6 @@ let
     "templates.json".text = builtins.toJSON {
       folder = "Templates";
     };
-    "plugins/obsidian-git".source = obsidianGitPlugin;
-    "plugins/homepage".source = obsidianHomepagePlugin;
   };
 
   managedFiles = [
@@ -149,7 +152,8 @@ let
     "core-plugins.json"
     "hotkeys.json"
   ]
-  ++ builtins.attrNames extraFiles;
+  ++ builtins.attrNames extraFiles
+  ++ map (name: "plugins/${name}") (builtins.attrNames pluginSources);
 in
 {
   programs.obsidian = {
@@ -239,28 +243,39 @@ in
     };
   };
 
-  home.activation.obsidianClobberGuard = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
-    obs="${vaultAbs}/.obsidian"
-    ${lib.concatMapStringsSep "\n" (f: ''
-      if [ -e "$obs/${f}" ] && [ ! -L "$obs/${f}" ]; then
-        run mkdir -p $VERBOSE_ARG "$(dirname "$obs/${f}.pre-nix.bak")"
-        run mv $VERBOSE_ARG "$obs/${f}" "$obs/${f}.pre-nix.bak"
-      fi
-    '') managedFiles}
-  '';
+  home.activation = {
+    obsidianPluginLinks = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      run mkdir -p $VERBOSE_ARG "${vaultAbs}/.obsidian/plugins"
+      ${lib.concatStringsSep "\n" (
+        lib.mapAttrsToList (
+          name: source: ''run ln -sfn $VERBOSE_ARG ${source} "${vaultAbs}/.obsidian/plugins/${name}"''
+        ) pluginSources
+      )}
+    '';
 
-  home.activation.obsidianVaultClone = lib.hm.dag.entryBefore [ "obsidianClobberGuard" ] ''
-    if [ ! -d "${vaultAbs}/.git" ]; then
-      run mkdir -p $VERBOSE_ARG "${vaultAbs}"
-      run ${git} init "${vaultAbs}"
-      run ${git} -C "${vaultAbs}" remote add origin "${vaultRemote}"
-      run ${git} -C "${vaultAbs}" fetch origin master
-      run ${git} -C "${vaultAbs}" checkout -f master
-    else
-      currentVaultRemote="$(${git} -C "${vaultAbs}" remote get-url origin 2>/dev/null || true)"
-      if [ "$currentVaultRemote" != "${vaultRemote}" ]; then
-        run ${git} -C "${vaultAbs}" remote set-url origin "${vaultRemote}"
+    obsidianClobberGuard = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+      obs="${vaultAbs}/.obsidian"
+      ${lib.concatMapStringsSep "\n" (f: ''
+        if [ -e "$obs/${f}" ] && [ ! -L "$obs/${f}" ]; then
+          run mkdir -p $VERBOSE_ARG "$(dirname "$obs/${f}.pre-nix.bak")"
+          run mv $VERBOSE_ARG "$obs/${f}" "$obs/${f}.pre-nix.bak"
+        fi
+      '') managedFiles}
+    '';
+
+    obsidianVaultClone = lib.hm.dag.entryBefore [ "obsidianClobberGuard" ] ''
+      if [ ! -d "${vaultAbs}/.git" ]; then
+        run mkdir -p $VERBOSE_ARG "${vaultAbs}"
+        run ${git} init "${vaultAbs}"
+        run ${git} -C "${vaultAbs}" remote add origin "${vaultRemote}"
+        run ${git} -C "${vaultAbs}" fetch origin master
+        run ${git} -C "${vaultAbs}" checkout -f master
+      else
+        currentVaultRemote="$(${git} -C "${vaultAbs}" remote get-url origin 2>/dev/null || true)"
+        if [ "$currentVaultRemote" != "${vaultRemote}" ]; then
+          run ${git} -C "${vaultAbs}" remote set-url origin "${vaultRemote}"
+        fi
       fi
-    fi
-  '';
+    '';
+  };
 }

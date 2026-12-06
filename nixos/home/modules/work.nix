@@ -27,7 +27,7 @@
       done
     '';
 
-    custom.claudeCode.workEnvironment = import ../../private/work/claude-environment.nix;
+    custom.claudeCode = import ../../private/work/claude-environment.nix;
 
     home.sessionVariables.GOPRIVATE = "git.divar.cloud";
 

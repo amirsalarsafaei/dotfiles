@@ -621,69 +621,11 @@ let
     };
   };
 
-  chromeDevtoolsMcp = pkgs.callPackage ../../../../pkgs/chrome-devtools-mcp.nix { };
-  googleChrome = lib.getExe' pkgs.google-chrome "google-chrome-stable";
-
-  hostChrome = pkgs.writeShellApplication {
-    name = "claude-host-chrome";
-    text = ''
-      exec ${lib.getExe' pkgs.glib "gdbus"} call --session \
-        --dest org.freedesktop.portal.Desktop \
-        --object-path /org/freedesktop/portal/desktop \
-        --method org.freedesktop.portal.OpenURI.OpenURI \
-        --timeout 5 "" "''${!#}" "{}"
-    '';
+  browserMcps = import ./browser-mcp.nix {
+    inherit pkgs lib;
+    inherit (config.home) homeDirectory;
   };
-
-  browserMcpDirRel = ".config/claude-browser-mcp";
-  secChromeMcpConfigRel = "${browserMcpDirRel}/chrome-devtools.json";
-  secChromeMcpConfigPath = "${config.home.homeDirectory}/${secChromeMcpConfigRel}";
-  chromeMcpConfigRel = "${browserMcpDirRel}/chrome.json";
-  chromeMcpConfigPath = "${config.home.homeDirectory}/${chromeMcpConfigRel}";
-  playwrightMcpConfigRel = "${browserMcpDirRel}/playwright.json";
-  playwrightMcpConfigPath = "${config.home.homeDirectory}/${playwrightMcpConfigRel}";
-
-  chromeMcpServers = {
-    mcpServers = {
-      chrome = {
-        command = lib.getExe' pkgs.playwright-mcp "playwright-mcp";
-        args = [
-          "--extension"
-          "--browser"
-          "chrome"
-          "--executable-path"
-          (lib.getExe hostChrome)
-        ];
-        env.PLAYWRIGHT_MCP_USER_DATA_DIR = "${config.home.homeDirectory}/.config/google-chrome";
-      };
-    };
-  };
-
-  secChromeMcpServers = {
-    mcpServers = {
-      chrome-devtools = {
-        command = lib.getExe chromeDevtoolsMcp;
-        args = [
-          "--executablePath"
-          googleChrome
-          "--no-category-performance"
-          "--no-usage-statistics"
-        ];
-      };
-    };
-  };
-
-  playwrightMcpServers = {
-    mcpServers = {
-      playwright = {
-        command = lib.getExe' pkgs.playwright-mcp "playwright-mcp";
-        args = [ "--caps=network,storage" ];
-        env = {
-          PLAYWRIGHT_MCP_USER_DATA_DIR = "${config.home.homeDirectory}/.cache/playwright-mcp/chrome-profile";
-        };
-      };
-    };
-  };
+  browserMcpFile = browser: ".config/claude-browser-mcp/${browser.name}.json";
 
   nixosMcpDirRel = ".config/claude-nixos-mcp";
   nixosMcpConfigRel = "${nixosMcpDirRel}/nixos.json";
@@ -774,6 +716,7 @@ let
       desc = "disable the devar plugin for this launch";
     }
   ]
+  ++ cfg.pluginEnvironmentFlags
   ++ lib.optional (cfg.enable && cfg.enableCaveman) {
     flag = "--caveman";
     plugin = "caveman@caveman";
@@ -825,19 +768,8 @@ let
             "max"
           ];
         }
-        {
-          flag = "--chrome";
-          desc = "attach Playwright Extension to your logged-in Chrome";
-        }
-        {
-          flag = "--sec-chrome";
-          desc = "attach Chrome DevTools inspection and network capture";
-        }
-        {
-          flag = "--playwright";
-          desc = "attach playwright-mcp";
-        }
       ]
+      ++ map (browser: { inherit (browser) flag desc; }) browserMcps
       ++ lib.optionals cfg.sandbox.enable [
         {
           flag = "--no-sandbox";
@@ -859,7 +791,9 @@ let
   pluginFlagsParserText =
     let
       armBody = p: ''
-        _claude_plugin_flags+=("${p.plugin}=${if p.enable then "true" else "false"}")
+        ${lib.optionalString (p ? plugin) ''
+          _claude_plugin_flags+=("${p.plugin}=${if p.enable then "true" else "false"}")
+        ''}
         ${lib.optionalString (
           p ? marketplace
         ) "_claude_plugin_marketplaces+=('${builtins.toJSON p.marketplace}')"}
@@ -970,31 +904,23 @@ let
   '';
 
   browserMcpParserText =
-    mkBoolFlagParser {
-      flag = "--chrome";
-      resultVar = "_claude_chrome";
-    }
-    + mkBoolFlagParser {
-      flag = "--sec-chrome";
-      resultVar = "_claude_sec_chrome";
-    }
-    + mkBoolFlagParser {
-      flag = "--playwright";
-      resultVar = "_claude_playwright";
-    };
+    "_claude_browser_args=(--no-chrome)\n"
+    + lib.concatMapStrings (
+      browser:
+      mkBoolFlagParser {
+        inherit (browser) flag;
+        resultVar = "_claude_browser_enabled";
+      }
+      + ''
+        if [ "$_claude_browser_enabled" -eq 1 ]; then
+          _claude_browser_args+=(--mcp-config ${lib.escapeShellArg "${config.home.homeDirectory}/${browserMcpFile browser}"})
+        fi
+      ''
+    ) browserMcps;
 
   browserMcpArgText = ''
-    _claude_extra_args+=(--no-chrome)
-    if [ "$_claude_chrome" -eq 1 ]; then
-      _claude_extra_args+=(--mcp-config "${chromeMcpConfigPath}")
-    fi
-    if [ "$_claude_sec_chrome" -eq 1 ]; then
-      _claude_extra_args+=(--mcp-config "${secChromeMcpConfigPath}")
-    fi
-    if [ "$_claude_playwright" -eq 1 ]; then
-      _claude_extra_args+=(--mcp-config "${playwrightMcpConfigPath}")
-    fi
-    unset _claude_chrome _claude_sec_chrome _claude_playwright
+    _claude_extra_args+=("''${_claude_browser_args[@]}")
+    unset _claude_browser_args _claude_browser_enabled
   '';
 
   localMcpConfigRel = ".config/local-claude/mcp-servers.json";
@@ -1190,6 +1116,35 @@ let
       export CLAUDE_CODE_AUTO_COMPACT_WINDOW="1000000"
       export CLAUDE_CODE_MAX_CONTEXT_TOKENS="1048576"
       ${deepseekWrapperTail}
+    '';
+  };
+
+  orcaModel = "openai/orca/orcacyber-flash-1.0";
+
+  orcaClaude = pkgs.writeShellApplication {
+    name = "orca-claude";
+    runtimeEnv = workRuntimeEnv;
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      ${sessionMarkerText}
+      ${mkKeyAuth {
+        name = "orca-claude";
+        authVar = "ANTHROPIC_AUTH_TOKEN";
+      }}
+      export CLAUDE_VARIANT_NAME="orca-claude"
+      export ANTHROPIC_BASE_URL=${lib.escapeShellArg cfg.orcaBaseUrl}
+      export ANTHROPIC_MODEL="${orcaModel}"
+      export ANTHROPIC_DEFAULT_OPUS_MODEL="$ANTHROPIC_MODEL"
+      export ANTHROPIC_DEFAULT_SONNET_MODEL="$ANTHROPIC_MODEL"
+      export ANTHROPIC_DEFAULT_HAIKU_MODEL="$ANTHROPIC_MODEL"
+      export ANTHROPIC_DEFAULT_FABLE_MODEL="$ANTHROPIC_MODEL"
+      export ANTHROPIC_SMALL_FAST_MODEL="$ANTHROPIC_MODEL"
+      export CLAUDE_CODE_SUBAGENT_MODEL="$ANTHROPIC_MODEL"
+      ${customProviderAutoModeText orcaModel}
+      export CLAUDE_CONFIG_DIR="${orcaClaudeConfigDir}"
+      export CLAUDE_CODE_AUTO_COMPACT_WINDOW="1000000"
+      export CLAUDE_CODE_MAX_CONTEXT_TOKENS="1048576"
+      ${workWrapperTail}
     '';
   };
 
@@ -2089,6 +2044,7 @@ let
 
   orcaSettings = {
     theme = "dark";
+    availableModels = [ orcaModel ];
     env = {
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
     };
@@ -2141,6 +2097,9 @@ let
     )
     ++ lib.optional (cfg.enable && cfg.enableDeepseek) (
       pickerEntry "deepseek" "deepseek-claude" "DeepSeek, native Anthropic API" deepseekClaude
+    )
+    ++ lib.optional (cfg.enable && cfg.enableOrca) (
+      pickerEntry "orca" "orca-claude" "Orca Cyber Flash via LiteLLM" orcaClaude
     )
     ++ lib.optional (cfg.enable && cfg.enableKimi) (
       pickerEntry "kimi" "kimi-claude" "Kimi, native Anthropic API" kimiClaude
@@ -2213,12 +2172,29 @@ in
       default = { };
       description = "Environment variables exported by all work Claude launchers.";
     };
+    pluginEnvironmentFlags = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            flag = lib.mkOption { type = lib.types.str; };
+            desc = lib.mkOption { type = lib.types.str; };
+            env = lib.mkOption { type = lib.types.attrsOf lib.types.str; };
+          };
+        }
+      );
+      default = [ ];
+      description = "Launcher flags that set plugin environment variables for one Claude session.";
+    };
     enableGlm = mkWorkEnableOption "Route the default claude command through GLM";
     enableDeepseek = mkWorkEnableOption ''
       deepseek-claude, using the deepseek-claude keyring entry
     '';
     enableKimi = mkWorkEnableOption "kimi-claude, using the kimi-claude keyring entry";
-    enableOrca = mkWorkEnableOption "Retain the Orca configuration and shared history for external launchers";
+    enableOrca = mkWorkEnableOption "Install orca-claude using the orca-claude keyring entry";
+    orcaBaseUrl = lib.mkOption {
+      type = lib.types.str;
+      description = "Anthropic-compatible gateway URL for orca-claude.";
+    };
     enablePersonalDeepseek = lib.mkEnableOption ''
       personal-deepseek-claude with a separate profile and keyring entry,
       without work plugins
@@ -3057,6 +3033,7 @@ in
     })
     (lib.mkIf (cfg.enable && cfg.enableOrca) {
       home = {
+        packages = [ orcaClaude ];
         file = mkVariantHomeFile ".config/orca-claude" "orca" "orca" orcaSettings;
       };
     })
@@ -3086,11 +3063,14 @@ in
         || cfg.enableOrca
       )
       {
-        home.file = {
-          ${chromeMcpConfigRel}.text = builtins.toJSON chromeMcpServers;
-          ${secChromeMcpConfigRel}.text = builtins.toJSON secChromeMcpServers;
-          ${playwrightMcpConfigRel}.text = builtins.toJSON playwrightMcpServers;
-        };
+        home.file = builtins.listToAttrs (
+          map (
+            browser:
+            lib.nameValuePair (browserMcpFile browser) {
+              text = builtins.toJSON { mcpServers.${browser.name} = browser.server; };
+            }
+          ) browserMcps
+        );
         xdg.mimeApps = {
           associations.added."x-scheme-handler/chrome-extension" = "google-chrome.desktop";
           defaultApplications."x-scheme-handler/chrome-extension" = "google-chrome.desktop";
