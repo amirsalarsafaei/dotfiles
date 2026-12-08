@@ -32,8 +32,11 @@ The connected-device watcher also polls, every two seconds.
 Manual switching is the default: Home Manager sets `auto_connect = false`,
 `automatic_takeover = false` and `reclaim_after_peer = false`. Playback, nearby
 broadcasts, ear insertion and phone silence cannot request a laptop takeover.
-When a phone takes over, local players are paused without saving them for an
-automatic resume. To restore playback-triggered switching, enable
+After you press `l`, the controller puts this laptop first on the AirPods’
+connection priority list when another host is connected. During that connection,
+a phone asking for audio leaves laptop playback running. Press `p` to release it.
+Before you choose the laptop, a phone takeover pauses local players.
+To restore playback-triggered switching, enable
 `automatic_takeover` and `auto_connect`; `reclaim_after_peer` independently
 restores upstream reclaim-on-silence behavior.
 
@@ -71,7 +74,7 @@ After applying the dotfiles, test with the same Spotify account on both devices:
 1. Play on the phone while laptop Spotify is open. Phone audio should continue.
 2. Pause, skip and change tracks on the phone. The laptop should stay idle.
 3. Select the laptop in Spotify Connect and play. No takeover should be requested.
-4. Press `l` in the TUI. Audio should route here. Press `p`, then choose the AirPods on the phone.
+4. Press `l` in the TUI. Keep laptop music playing and open Spotify on the nearby phone. Laptop audio should continue. Press `p`, then choose the AirPods on the phone.
 5. Put the buds away and back in while using the phone. No laptop takeover should occur.
 6. Check ear detection and stem controls during local laptop playback after pressing `l`.
 

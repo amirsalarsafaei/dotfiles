@@ -308,6 +308,15 @@ impl AirPodsDevice {
                         controller.handle_conversational_awareness(status).await;
                     }
                     AACPEvent::ConnectedDevices(old_devices, new_devices) => {
+                        mc_clone
+                            .lock()
+                            .await
+                            .update_laptop_priority(
+                                &aacp_manager_clone_events,
+                                &old_devices,
+                                &new_devices,
+                            )
+                            .await;
                         let local_mac = local_mac_events.clone();
                         for device in &new_devices {
                             let is_new = old_devices.iter().all(|old| old.mac != device.mac);
@@ -324,9 +333,7 @@ impl AirPodsDevice {
                         ));
                     }
                     AACPEvent::OwnershipToFalseRequest => {
-                        info!(
-                            "Received ownership to false request. Releasing the session and pausing media."
-                        );
+                        info!("Received a peer request to release the audio session");
                         let controller = mc_clone.lock().await;
                         controller
                             .handle_ownership_release(&aacp_manager_clone_events)

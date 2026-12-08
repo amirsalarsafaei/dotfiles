@@ -166,25 +166,22 @@ r/unixporn.
 - **Right:**
   - privacy indicator (appears only while the mic, camera or screen share is in use)
   - network (tooltip shows up/down speed)
-  - work network, on the work laptop (`custom.work.enable`), always shown: the
-    VPN icon, the openvpn3 profile name (`off` when down; hidden on the compact
-    panel) and a NetBird glyph (connected, connecting or disconnected). The VPN
-    icon turns amber when the session dropped or needs authentication, the
-    NetBird glyph turns amber when NetBird needs login, and either one gives the
-    chip an amber wash. The tooltip lists the profile, state, tunnel, address and
-    uptime, then NetBird's state, address and peers. Click disconnects a live
-    session, or opens `work-vpn up` in Ghostty, where the authenticator code is
-    typed. Right-click runs `netbird down`, or `netbird up` in Ghostty when
-    NetBird is not connected.
-  - VPN, on other hosts (only while a `tun`, `tap`, `ppp`, `wt` or `wg` interface
-    exists; the tooltip names the interfaces; click opens the dashboard). Both
-    chips leave tunnel interfaces out of the network speed so tunnelled traffic
-    is not counted twice.
+  - Defguard shield on both desktops. It brightens when connected. Wide panels
+    show the first active connection name, `off` when disconnected, or `?` when
+    status is unavailable. Hover lists every active connection and its interface.
+    Click opens Defguard to connect, complete MFA or disconnect.
+  - On the work laptop the shield also carries the NetBird glyph. It turns amber
+    when login is needed. Hover shows NetBird's state, address and peer count.
+    Right-click disconnects NetBird or opens `netbird up` in Ghostty.
+  - On the personal desktop, other `tun`, `tap`, `ppp`, `wt` and `wg` tunnels
+    keep their dashboard shortcut. Tunnel interfaces are excluded from network speed.
   - Bluetooth (right-click toggles it)
   - AirPods (only while airpods-tui sees them): the lowest pod or headphone battery;
     an outline icon and grayer text when they are only nearby (seen over BLE, not
     connected here); yellow at 20% or less, red at 10% or less; the tooltip lists
-    the model, left, right and case; click opens `airpods-tui` in Ghostty
+    the model, left, right and case; click opens `airpods-tui` in Ghostty.
+    Press `l` to keep audio on the laptop for the current AirPods connection,
+    or `p` to release the AirPods for use on the phone.
   - caffeine (on the compact panel only while on; the sidebar Caffeine toggle
     turns it on)
   - battery (tooltip shows time left, watts and health)
@@ -446,15 +443,13 @@ running while nothing changes drains the battery.
     `$XDG_RUNTIME_DIR/airpods/status.json`, and the bar watches that file, so the
     bar spawns no process and polls nothing. The file is removed when the service
     stops, which hides the chip.
-  - Work network status comes from `work-net-status` (`modules/work.nix`), a user
-    service that every 10 s reads the openvpn3 sessions over D-Bus (only while
-    the session manager already runs, so it never starts openvpn3) and
-    `netbird status --json`, and rewrites `$XDG_RUNTIME_DIR/work-net/status.json`
-    only when something changed. `work-vpn` sends it `SIGUSR1` after up and down,
-    so the chip updates at once, and the chip treats a session as down as soon as
-    its tunnel leaves `/proc/net/dev`. The service also sends a notification when
-    a session drops or needs authentication and when NetBird needs login. The
-    file is removed when the service stops, which hides the chip.
+  - Visible bars share one `defguard-client status --json` query. The network
+    sample triggers it when the interface list changes, or once a minute while
+    the list is stable. A failed query shows status unavailable and retries
+    after 10 s on the next sample.
+  - The work laptop's `work-net-status` user service checks NetBird every 10 s,
+    publishes changes to `$XDG_RUNTIME_DIR/work-net/status.json`, and sends a
+    notification when NetBird needs login.
 - **The OSD** exists only while it is visible.
 - **Hyprland:** `borderangle` animates `once` per focus change. Never use
   `loop`: it forces a compositor redraw every frame forever.

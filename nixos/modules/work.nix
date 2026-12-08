@@ -39,155 +39,14 @@ lib.mkIf config.isWork {
   home-manager.users.amirsalar =
     {
       config,
-      pkgs,
       lib,
       ...
     }:
-    let
-      hardening = import ../home/modules/systemd/lib.nix { inherit lib; };
-
-      stateDir = config.custom.work.networkStateDir;
-
-      workNetStatus = pkgs.writeShellApplication {
-        name = "work-net-status";
-        runtimeInputs = [
-          pkgs.coreutils
-          pkgs.findutils
-          pkgs.iproute2
-          pkgs.jq
-          pkgs.libnotify
-          pkgs.systemd
-          netbird.wrapper
-        ];
-        text = ''
-          dir="''${XDG_RUNTIME_DIR:?}/${stateDir}"
-          file="$dir/status.json"
-          marker="$dir/expect-down"
-          mkdir -p "$dir"
-          trap : USR1
-          sleeper=""
-          cleanup() {
-            if [[ -n $sleeper ]]; then
-              kill "$sleeper" 2>/dev/null || true
-              wait "$sleeper" 2>/dev/null || true
-            fi
-          }
-          trap cleanup EXIT
-          trap 'exit 0' TERM INT
-
-          state=off
-          profile=""
-          mesh_state=""
-          written=""
-
-          notify() {
-            notify-send --app-name="$1" "$2" "$3" || true
-          }
-
-          classify() {
-            case $1 in
-              7) echo connected ;;
-              4 | 10 | 11 | 20 | 21 | 22) echo attention ;;
-              13 | 14) echo paused ;;
-              *) echo connecting ;;
-            esac
-          }
-
-          sessions() {
-            busctl --system --timeout=3s --json=short call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
-              NameHasOwner s net.openvpn.v3.sessions | jq -e '.data[0]' >/dev/null || return 0
-            busctl --system --timeout=3s --json=short call net.openvpn.v3.sessions /net/openvpn/v3/sessions \
-              net.openvpn.v3.sessions FetchAvailableSessions | jq -r '.data[0][]' | while read -r path; do
-              busctl --system --timeout=3s --json=short get-property net.openvpn.v3.sessions "$path" net.openvpn.v3.sessions \
-                config_name device_name session_created status 2>/dev/null |
-                jq -cs 'select(length == 4) | {config: .[0].data, device: .[1].data, since: .[2].data, minor: .[3].data[1]}' ||
-                true
-            done
-          }
-
-          session() {
-            sessions | jq -cs '
-              sort_by(if .minor == 7 then 0 elif ([4, 10, 11, 20, 21, 22] | index(.minor)) != null then 1 else 2 end)
-              | .[0]'
-          }
-
-          while :; do
-            find "$dir" -maxdepth 1 -name expect-down -mmin +1 -delete
-            current=$(session) || current=null
-            device=""
-            since=0
-            ip=""
-            if [[ $current == null ]]; then
-              if [[ -e $marker ]]; then
-                rm -f "$marker"
-                state=off
-              elif [[ $state != off && $state != dropped ]]; then
-                state=dropped
-                notify "Work VPN" "$profile disconnected" "Click the work chip in the bar to reconnect."
-              fi
-            else
-              IFS=$'\x1f' read -r config device since minor < <(
-                jq -r '[.config, .device, .since, .minor] | map(tostring) | join("\u001f")' <<<"$current"
-              )
-              name=''${config##*/}
-              profile=''${name%.ovpn}
-              observed=$(classify "$minor")
-              if [[ $observed == attention && $state != attention ]]; then
-                notify "Work VPN" "$profile needs authentication" "Click the work chip in the bar to reconnect."
-              fi
-              state=$observed
-              if [[ -n $device ]]; then
-                ip=$(ip -j -4 addr show dev "$device" 2>/dev/null | jq -r '.[0].addr_info[0].local // ""') || ip=""
-              fi
-            fi
-
-            mesh=$(timeout 5 netbird status --json 2>/dev/null | jq -c --arg iface ${lib.escapeShellArg netbird.interface} '{
-              state: .daemonStatus,
-              ip: (.netbirdIp // "" | sub("/.*"; "")),
-              fqdn: (.fqdn // ""),
-              peers: (.peers.connected // 0),
-              total: (.peers.total // 0),
-              iface: $iface
-            }') || mesh=""
-            if [[ -z $mesh ]]; then
-              mesh=$(jq -cn --arg iface ${lib.escapeShellArg netbird.interface} '{state: "Down", iface: $iface}')
-            fi
-            observed=$(jq -r '.state' <<<"$mesh")
-            if [[ $observed != "$mesh_state" ]]; then
-              case $observed in
-                NeedsLogin | SessionExpired | LoginFailed)
-                  notify NetBird "NetBird needs login" "Right-click the work chip in the bar, or run netbird up."
-                  ;;
-              esac
-              mesh_state=$observed
-            fi
-
-            json=$(jq -cn \
-              --arg state "$state" \
-              --arg profile "$profile" \
-              --arg device "$device" \
-              --argjson since "$since" \
-              --arg ip "$ip" \
-              --argjson netbird "$mesh" \
-              '{vpn: {state: $state, profile: $profile, device: $device, since: $since, ip: $ip}, netbird: $netbird}')
-            if [[ $json != "$written" ]]; then
-              printf '%s\n' "$json" >"$file.tmp"
-              mv -f "$file.tmp" "$file"
-              written=$json
-            fi
-
-            sleep 10 &
-            sleeper=$!
-            wait "$sleeper" || cleanup
-            sleeper=""
-          done
-        '';
-      };
-    in
     {
       imports = [
         ../private/work/codex.nix
         ../private/work/editor.nix
+        ../private/work/network.nix
       ];
 
       home = {
@@ -200,32 +59,6 @@ lib.mkIf config.isWork {
         entries = [ "${netbird.wrapper}/share/applications/netbird.desktop" ];
       };
 
-      systemd.user = {
-        tmpfiles.rules = [ "d %t/${stateDir} 0700 - - -" ];
-
-        services.work-net-status = {
-          Unit = {
-            Description = "Work VPN and NetBird status for the Quickshell bar";
-            PartOf = [ "graphical-session.target" ];
-            After = [ "graphical-session.target" ];
-          };
-          Service = lib.mkMerge [
-            hardening.user
-            {
-              ExecStart = lib.getExe workNetStatus;
-              ExecStopPost = "+${lib.getExe' pkgs.coreutils "rm"} -f %t/${stateDir}/status.json %t/${stateDir}/status.json.tmp";
-              Restart = "on-failure";
-              RestartSec = 5;
-              RuntimeDirectory = [ stateDir ];
-              RuntimeDirectoryMode = "0700";
-              RuntimeDirectoryPreserve = "yes";
-              RestrictAddressFamilies = [ "AF_NETLINK" ];
-            }
-          ];
-          Install.WantedBy = [ "graphical-session.target" ];
-        };
-      };
-
       custom = {
         claudeCode = {
           enablePersonalDeepseek = true;
@@ -234,10 +67,6 @@ lib.mkIf config.isWork {
         };
         personal.enable = false;
         work.enable = true;
-        sessionBusProxy.work-net-status = {
-          services = [ "work-net-status" ];
-          talk = [ "org.freedesktop.Notifications" ];
-        };
         ntfy = {
           enable = true;
           enableClaudeHook = false;

@@ -61,9 +61,7 @@ in
     neovim.enable = true;
     claudeCode = {
       enable = lib.mkDefault true;
-      enablePersonal = lib.mkDefault (
-        config.custom.claudeCode.enable && config.custom.personal.enable
-      );
+      enablePersonal = lib.mkDefault (config.custom.claudeCode.enable && config.custom.personal.enable);
       enablePersonalDeepseek = lib.mkDefault (
         config.custom.claudeCode.enable && config.custom.personal.enable
       );
@@ -121,6 +119,11 @@ in
         work-claude = {
           enable = config.custom.claudeCode.enable && config.custom.claudeCode.enableWork;
           dest = "${config.home.homeDirectory}/.config/work-claude/skills";
+          structure = "symlink-tree";
+        };
+        codex-claude = {
+          enable = config.custom.claudeCode.enable && config.custom.claudeCode.enableCodex;
+          dest = "${config.home.homeDirectory}/.config/codex-claude/skills";
           structure = "symlink-tree";
         };
       };

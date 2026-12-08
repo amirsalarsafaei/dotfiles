@@ -8,6 +8,7 @@
 }:
 let
   cfg = config.custom.claudeCode;
+  codexEnabled = cfg.enable && cfg.enableCodex;
 
   launch = import ./claude-launch.nix { inherit lib; };
   inherit (launch) mkBoolFlagParser mkValueFlagParser;
@@ -297,7 +298,8 @@ let
     "${config.home.homeDirectory}/personal-deepseek"
     "${config.home.homeDirectory}/divar-glm"
     "${config.home.homeDirectory}/divar-deepseek"
-  ];
+  ]
+  ++ lib.optional codexEnabled codexClaude.stateDir;
 
   claudeSandbox = pkgs.writeShellApplication {
     name = "claude-sandbox";
@@ -1065,6 +1067,19 @@ let
 
   workWrapperTail = mkWorkWrapperTail claudeBin;
 
+  codexClaude = import ../../../../private/work/assistant.nix {
+    inherit
+      pkgs
+      lib
+      config
+      sessionMarkerText
+      workWrapperTail
+      workRuntimeEnv
+      claudeStatusLine
+      claudeIpGuard
+      ;
+  };
+
   glmClaude = pkgs.writeShellApplication {
     name = "glm-claude";
     runtimeEnv = workRuntimeEnv;
@@ -1284,7 +1299,7 @@ let
       added=$(jq_get '.cost.total_lines_added // 0' "0")
       removed=$(jq_get '.cost.total_lines_removed // 0' "0")
       style=$(jq_get '.output_style.name // ""' "")
-      exceeds=$(jq_get '.exceeds_200k_tokens // false' "false")
+      reported_ctx=$(jq_get '.context_window.context_window_size // (if .exceeds_200k_tokens then 1000000 else 200000 end)' "200000")
       five_hour_pct=$(jq_get '.rate_limits.five_hour.used_percentage // empty' "")
       seven_day_pct=$(jq_get '.rate_limits.seven_day.used_percentage // empty' "")
 
@@ -1310,21 +1325,17 @@ let
         fi
       fi
 
-      if [ "$exceeds" = "true" ]; then
-        limit_label="1M"
-      else
-        max_ctx="''${CLAUDE_CODE_MAX_CONTEXT_TOKENS:-200000}"
-        case "$max_ctx" in
-          *[!0-9]* | "") limit_label="200k" ;;
-          *)
-            if [ "$max_ctx" -ge 1000000 ]; then
-              limit_label="1M"
-            else
-              limit_label="$((max_ctx / 1000))k"
-            fi
-            ;;
-        esac
-      fi
+      max_ctx="''${CLAUDE_CODE_MAX_CONTEXT_TOKENS:-$reported_ctx}"
+      case "$max_ctx" in
+        *[!0-9]* | "") limit_label="200k" ;;
+        *)
+          if [ "$max_ctx" -ge 1000000 ]; then
+            limit_label="1M"
+          else
+            limit_label="$((max_ctx / 1000))k"
+          fi
+          ;;
+      esac
       ctx_k=$(( ctx_tokens / 1000 ))
 
       usage_seg=""
@@ -1709,6 +1720,7 @@ let
 
   workOnlyOptions = [
     "enableWork"
+    "enableCodex"
     "enableGlm"
     "enableDeepseek"
     "enableKimi"
@@ -2111,6 +2123,9 @@ let
     ++ lib.optional (cfg.enable && cfg.enableWork) (
       pickerEntry "work" "work-claude" "Divar work, xhigh" claudeWork
     )
+    ++ lib.optional codexEnabled (
+      pickerEntry "codex" "codex-claude" "Codex subscription" codexClaude.launcher
+    )
     ++ lib.optional (cfg.enable && cfg.enablePersonal) (
       pickerEntry "personal" "personal-claude" "Anthropic direct, IP-guarded" personalClaude
     );
@@ -2200,6 +2215,7 @@ in
       without work plugins
     '';
     enableWork = mkWorkEnableOption "Install the work-claude variant (work-host only)";
+    enableCodex = mkWorkEnableOption "Use Claude Code with a Codex subscription";
     enableLocal = lib.mkEnableOption "Install the local-claude variant (LiteLLM -> local llama-swap model)";
     enablePersonal = lib.mkEnableOption ''
       the personal-claude variant: vanilla Anthropic-direct claude wrapped
@@ -2245,6 +2261,7 @@ in
       {
         personal = mkMode "personal-claude" "full";
         work = mkMode "work-claude" "full";
+        codex = mkMode "codex-claude" null;
         glm = mkMode "glm-claude" null;
         deepseek = mkMode "deepseek-claude" null;
         kimi = mkMode "kimi-claude" null;
@@ -2958,6 +2975,17 @@ in
         file = mkVariantHomeFile ".config/work-claude" "work" "work" workSettings;
       };
     })
+    (lib.mkIf codexEnabled {
+      home = {
+        packages = [ codexClaude.launcher ];
+        file = mkVariantHomeFile ".config/codex-claude" "work" "codex" (
+          workSettings // codexClaude.claudeSettings
+        );
+      };
+      systemd.user = {
+        inherit (codexClaude) services paths;
+      };
+    })
     (lib.mkIf
       (cfg.enableWork || cfg.enableGlm || cfg.enablePersonal || cfg.enableDeepseek || cfg.enableKimi)
       {
@@ -2965,11 +2993,21 @@ in
       }
     )
     (lib.mkIf
-      (cfg.enableWork || cfg.enableGlm || cfg.enableDeepseek || cfg.enableKimi || cfg.enableOrca)
+      (
+        cfg.enableWork
+        || cfg.enableGlm
+        || cfg.enableDeepseek
+        || cfg.enableKimi
+        || cfg.enableOrca
+        || codexEnabled
+      )
       {
         home.file =
           (lib.optionalAttrs cfg.enableWork (
             mkConversationShareFiles workClaudeSharedDir ".config/work-claude"
+          ))
+          // (lib.optionalAttrs codexEnabled (
+            mkConversationShareFiles workClaudeSharedDir ".config/codex-claude"
           ))
           // (lib.optionalAttrs cfg.enableGlm (
             mkConversationShareFiles workClaudeSharedDir ".config/glm-claude"
@@ -2986,6 +3024,7 @@ in
         home.activation.claudeWorkConversationMigration = lib.hm.dag.entryBefore [ "checkLinkTargets" ] (
           mkConversationShareMigration workClaudeSharedDir (
             lib.optional (cfg.enable && cfg.enableWork) workClaudeConfigDir
+            ++ lib.optional codexEnabled (variantConfigDir "codex-claude")
             ++ lib.optional (cfg.enable && cfg.enableGlm) glmClaudeConfigDir
             ++ lib.optional (cfg.enable && cfg.enableDeepseek) deepseekClaudeConfigDir
             ++ lib.optional (cfg.enable && cfg.enableKimi) kimiClaudeConfigDir
@@ -3105,6 +3144,7 @@ in
               ++ lib.optional (cfg.enable && cfg.enablePersonalDeepseek) ".config/personal-deepseek-claude"
               ++ lib.optional (cfg.enable && cfg.enableOrca) ".config/orca-claude"
               ++ lib.optional (cfg.enable && cfg.enableWork) ".config/work-claude"
+              ++ lib.optional codexEnabled ".config/codex-claude"
               ++ lib.optional (cfg.enable && cfg.enableLocal) ".config/local-claude"
               ++ lib.optional (cfg.enable && cfg.enablePersonal) ".config/personal-claude"
             )

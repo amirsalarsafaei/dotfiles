@@ -14,6 +14,36 @@ ShellRoot {
     property bool barShown: true
     property string sky: "now"
     property string screenName: ""
+    property var defguardConnections: null
+
+    Process {
+        id: defguardStatus
+
+        property string interfaces: ""
+        property real queriedAt: 0
+
+        function refresh(names: string): void {
+            const now = Date.now();
+            const refreshAfter = root.defguardConnections === null ? 10000 : 60000;
+            if (running || (names === interfaces && now - queriedAt < refreshAfter))
+                return;
+            interfaces = names;
+            queriedAt = now;
+            running = true;
+        }
+
+        command: Sys.defguardStatus
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const active = JSON.parse(this.text).active;
+                    root.defguardConnections = Array.isArray(active) ? active : null;
+                } catch (error) {
+                    root.defguardConnections = null;
+                }
+            }
+        }
+    }
 
     Binding {
         target: Agents
@@ -61,6 +91,8 @@ ShellRoot {
             required property var modelData
             screen: modelData
             shown: root.barShown
+            defguardConnections: root.defguardConnections
+            onNetworkSampled: names => defguardStatus.refresh(names)
             onSidebarRequested: {
                 root.screenName = modelData.name;
                 root.boardOpen = false;

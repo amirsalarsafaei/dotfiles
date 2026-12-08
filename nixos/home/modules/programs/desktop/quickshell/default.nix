@@ -11,6 +11,7 @@ let
   s = theme.surfaces;
   a = theme.accents;
   quickshell = lib.getExe config.programs.quickshell.package;
+  defguard = pkgs.callPackage ../../../../../pkgs/defguard-client.nix { };
   fingerprint = osConfig.services.fprintd.enable or false;
   compactOutput = lib.defaultTo "" (osConfig.hyprland.compactOutput or null);
   powerProfiles = osConfig.services.power-profiles-daemon.enable or false;
@@ -650,6 +651,8 @@ let
         readonly property string agents: "${lib.getExe agents}"
         readonly property string airpodsDir: "${config.custom.airpods.stateDir}"
         readonly property string workNetDir: "${lib.optionalString config.custom.work.enable config.custom.work.networkStateDir}"
+        readonly property string defguard: "${lib.getExe defguard}"
+        readonly property var defguardStatus: ["${lib.getExe' pkgs.coreutils "timeout"}", "5s", defguard, "status", "--json"]
         readonly property string uwsm: "${lib.getExe (osConfig.programs.uwsm.package or pkgs.uwsm)}"
         readonly property string terminal: "${lib.getExe config.programs.ghostty.package}"
         readonly property string xdgOpen: "${lib.getExe' pkgs.xdg-utils "xdg-open"}"

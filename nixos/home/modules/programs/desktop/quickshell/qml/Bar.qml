@@ -15,6 +15,8 @@ PanelWindow {
     id: panel
 
     property bool shown: true
+    required property var defguardConnections
+    signal networkSampled(string names)
     signal sidebarRequested
     signal widgetsRequested
     signal agentsRequested
@@ -495,14 +497,16 @@ PanelWindow {
             let rx = 0;
             let tx = 0;
             const tunnels = [];
+            const interfaces = [];
             for (const line of text().split("\n").slice(2)) {
                 const colon = line.indexOf(":");
                 if (colon < 0)
                     continue;
                 const name = line.slice(0, colon).trim();
+                interfaces.push(name);
                 if (name === "lo")
                     continue;
-                if (/^(tun|tap|ppp|wt)\d+$|^wg/.test(name)) {
+                if (/^(tun|tap|ppp|wt)\d+$|^wg/.test(name) || panel.defguardConnections?.some(connection => connection.interface === name)) {
                     tunnels.push(name);
                     continue;
                 }
@@ -512,6 +516,8 @@ PanelWindow {
             }
             if (tunnels.join(" ") !== panel.tunnels.join(" "))
                 panel.tunnels = tunnels;
+            if (panel.live)
+                panel.networkSampled(interfaces.join(" "));
             const now = Date.now();
             const prev = panel.netPrev;
             panel.netPrev = {
@@ -1396,57 +1402,50 @@ PanelWindow {
         }
 
         Chip {
+            readonly property var otherTunnels: panel.tunnels.filter(name => !panel.defguardConnections?.some(connection => connection.interface === name))
+
             bar: panel
-            visible: panel.work === null && panel.tunnels.length > 0
+            visible: !Sys.work && otherTunnels.length > 0
             icon: "\u{f0582}"
             iconColor: Theme.fg
             text: panel.compact ? "" : "VPN"
-            tooltip: "<b>VPN</b>  " + panel.esc(panel.tunnels.join(", ")) + "\nclick: dashboard"
+            tooltip: "<b>VPN</b>  " + panel.esc(otherTunnels.join(", ")) + "\nclick: dashboard"
             onClicked: panel.sidebarRequested()
         }
 
         Chip {
-            readonly property var vpn: panel.work ? panel.work.vpn ?? null : null
-            readonly property var mesh: panel.work ? panel.work.netbird ?? null : null
-            readonly property string profile: vpn ? String(vpn.profile ?? "") : ""
-            readonly property string vpnState: !vpn ? "off" : vpn.state === "connected" && panel.tunnels.indexOf(vpn.device) < 0 ? "off" : String(vpn.state)
-            readonly property bool vpnAlert: vpnState === "attention" || vpnState === "dropped"
-            readonly property bool vpnLive: vpnState === "connected" || vpnState === "connecting" || vpnState === "paused"
-            readonly property string meshState: !mesh ? "Down" : mesh.state === "Connected" && panel.tunnels.indexOf(mesh.iface) < 0 ? "Idle" : String(mesh.state)
+            readonly property var active: panel.defguardConnections
+            readonly property bool connected: (active?.length ?? 0) > 0
+            readonly property var mesh: panel.work?.netbird
+            readonly property string meshState: !mesh ? "Unavailable" : mesh.state === "Connected" && panel.tunnels.indexOf(mesh.iface) < 0 ? "Idle" : String(mesh.state)
             readonly property bool meshAlert: ["NeedsLogin", "SessionExpired", "LoginFailed"].indexOf(meshState) >= 0
             readonly property bool meshUp: meshState === "Connected"
             readonly property var terminal: [Sys.uwsm, "app", "--", Sys.terminal, "--wait-after-command=true", "-e"]
 
             bar: panel
-            visible: panel.work !== null
             icon: "\u{f0582}"
-            iconColor: vpnAlert ? Theme.heat : vpnState === "connected" ? Theme.fg : vpnLive ? Theme.muted : Theme.faint
-            text: panel.compact ? "" : vpnState === "off" || profile.length === 0 ? "off" : profile
-            textColor: vpnAlert ? Theme.heat : vpnState === "connected" ? Theme.fg : Theme.muted
-            badge: meshUp ? "\u{f0318}" : meshAlert || meshState === "Down" || meshState === "Idle" ? "\u{f0319}" : "\u{f031a}"
+            iconColor: connected ? Theme.fg : Theme.faint
+            text: panel.compact ? "" : connected ? active[0].name : active === null ? "?" : "off"
+            maxTextWidth: 100
+            textColor: connected ? Theme.fg : Theme.muted
+            badge: !Sys.work ? "" : meshUp ? "\u{f0318}" : meshAlert || ["Down", "Idle", "Unavailable"].includes(meshState) ? "\u{f0319}" : "\u{f031a}"
             badgeColor: meshAlert ? Theme.heat : meshUp ? Theme.muted : Theme.faint
-            fill: vpnAlert || meshAlert ? Theme.alpha(Theme.heat, 0.14) : "transparent"
+            fill: meshAlert ? Theme.alpha(Theme.heat, 0.14) : "transparent"
             tooltip: {
-                const labels = {
-                    connected: "connected",
-                    connecting: "connecting",
-                    paused: "paused",
-                    attention: "needs authentication",
-                    dropped: "dropped"
-                };
-                const vpnParts = vpnState === "off" ? ["off"] : [profile, labels[vpnState] ?? vpnState];
-                if (vpnState === "connected")
-                    vpnParts.push(vpn.device, vpn.ip, panel.duration(clock.date.getTime() / 1000 - Number(vpn.since)));
+                const status = connected ? active.map(c => panel.esc(c.name + " · " + c.interface)).join("\n") : active === null ? "status unavailable" : "disconnected";
+                const vpnTip = "<b>Defguard</b>  " + status;
+                const click = "\nclick: open Defguard";
+                if (!Sys.work)
+                    return vpnTip + click;
                 const meshParts = [meshAlert ? "needs login" : meshState];
                 if (meshUp)
                     meshParts.push(mesh.ip, mesh.peers + "/" + mesh.total + " peers");
-                const join = parts => panel.esc(parts.filter(part => part && String(part).length > 0).join(" · "));
-                const click = vpnLive ? "disconnect" : profile.length > 0 ? "connect " + profile : "connect";
                 const right = meshUp ? "NetBird down" : meshAlert ? "NetBird login" : "NetBird up";
-                return "<b>Work VPN</b>  " + join(vpnParts) + "\n<b>NetBird</b>  " + join(meshParts) + "\nclick: " + click + " · right-click: " + right;
+                return vpnTip + "\n<b>NetBird</b>  " + panel.esc(meshParts.filter(Boolean).join(" · ")) + click + " · right-click: " + right;
             }
-            onClicked: panel.run(vpnLive ? ["work-vpn", "down"] : terminal.concat(["work-vpn"], profile.length > 0 ? [profile, "up"] : ["up"]))
-            onRightClicked: panel.run(meshUp ? ["netbird", "down"] : terminal.concat(["netbird", "up"]))
+            onClicked: panel.run([Sys.uwsm, "app", "--", Sys.defguard])
+            onRightClicked: if (Sys.work)
+                panel.run(meshUp ? ["netbird", "down"] : terminal.concat(["netbird", "up"]))
         }
 
         Chip {

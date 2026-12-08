@@ -25,6 +25,9 @@ pub enum Ownership {
     /// We hold the audio session: the AirPods reported this host as the
     /// active source.
     Linux,
+    ManualLaptop {
+        reasserted: bool,
+    },
     /// We asked for the session and have not seen the AirPods switch to us
     /// yet. They acknowledge a claim at once even when they go on playing the
     /// peer, so the acknowledgement proves nothing.
@@ -32,18 +35,26 @@ pub enum Ownership {
     /// Like `Claiming`, but a peer was streaming when we claimed. If the
     /// AirPods have not switched to us when the check for `generation` runs,
     /// local playback is held.
-    Taking { generation: u64 },
+    Taking {
+        generation: u64,
+    },
     /// The AirPods did not switch to us, so local playback is paused (it would
     /// play into silence) and a silent keep-alive stream plays instead. Local
     /// playback resumes once they switch to us.
-    WaitingForPeer { generation: u64 },
+    WaitingForPeer {
+        generation: u64,
+    },
     /// A peer Apple device owns audio. `reclaim_when_silent` is armed when
     /// Linux was producing audio at steal time: once the peer goes quiet we
     /// take the session back.
-    Peer { reclaim_when_silent: bool },
+    Peer {
+        reclaim_when_silent: bool,
+    },
     /// The peer went silent; a reclaim fires when the settle window for
     /// `generation` expires, unless a fresher event supersedes it.
-    ReclaimPending { generation: u64 },
+    ReclaimPending {
+        generation: u64,
+    },
 }
 
 /// Side effects the caller must execute, in order.
@@ -101,6 +112,23 @@ impl HandoffFsm {
         self.state
     }
 
+    pub fn select_laptop(&mut self, peer_streaming: bool) -> Vec<Action> {
+        self.state = Ownership::ManualLaptop { reasserted: false };
+        let mut actions = vec![Action::ClaimOwnership, Action::ActivateA2dp];
+        if peer_streaming {
+            actions.push(Action::RestartAudioStream);
+        }
+        actions
+    }
+
+    fn defend_manual_selection(&mut self) -> Vec<Action> {
+        if self.state == (Ownership::ManualLaptop { reasserted: false }) {
+            self.state = Ownership::ManualLaptop { reasserted: true };
+            return vec![Action::ClaimOwnership];
+        }
+        Vec::new()
+    }
+
     fn next_generation(&mut self) -> u64 {
         self.generation += 1;
         self.generation
@@ -129,6 +157,15 @@ impl HandoffFsm {
         is_none: bool,
         linux_has_audio: bool,
     ) -> Vec<Action> {
+        if let Ownership::ManualLaptop { reasserted } = &mut self.state {
+            if !is_none && !is_local {
+                return self.defend_manual_selection();
+            }
+            if is_local && !is_none {
+                *reasserted = false;
+            }
+            return Vec::new();
+        }
         if is_none {
             // Transient None blips during handoff are routinely followed by a
             // fresh peer/Media within ~1s, so never reclaim immediately:
@@ -248,6 +285,13 @@ impl HandoffFsm {
 
     /// OwnsConnection report from the device (01 = we own, 00 = we lost it).
     pub fn on_owns_report(&mut self, owns: bool) -> Vec<Action> {
+        if matches!(self.state, Ownership::ManualLaptop { .. }) {
+            return if owns {
+                Vec::new()
+            } else {
+                self.defend_manual_selection()
+            };
+        }
         if owns {
             // Only the audio source switching to us settles a claim.
             if !matches!(
@@ -280,6 +324,13 @@ impl HandoffFsm {
     /// Smart-routing SetOwnershipToFalse request: the device asks us to
     /// hand the session over.
     pub fn on_ownership_to_false(&mut self) -> Vec<Action> {
+        if matches!(self.state, Ownership::ManualLaptop { .. }) {
+            return self.defend_manual_selection();
+        }
+        self.release_to_phone()
+    }
+
+    pub fn release_to_phone(&mut self) -> Vec<Action> {
         let mut actions: Vec<Action> = self.stop_waiting().into_iter().collect();
         self.state = Ownership::Peer {
             reclaim_when_silent: false,
@@ -296,6 +347,42 @@ impl HandoffFsm {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manual_laptop_selection_survives_peer_requests_until_release() {
+        let mut fsm = HandoffFsm::new(false);
+        assert_eq!(
+            fsm.select_laptop(true),
+            vec![
+                Action::ClaimOwnership,
+                Action::ActivateA2dp,
+                Action::RestartAudioStream
+            ]
+        );
+        assert_eq!(fsm.on_ownership_to_false(), vec![Action::ClaimOwnership]);
+        assert!(fsm.on_owns_report(false).is_empty());
+        assert!(peer_steal(&mut fsm, true).is_empty());
+        assert!(fsm.on_owns_report(true).is_empty());
+        assert!(fsm.on_ownership_to_false().is_empty());
+        assert!(fsm.on_takeover_check(0).is_empty());
+        assert!(fsm.on_audio_source(true, false, true).is_empty());
+        assert_eq!(peer_steal(&mut fsm, true), vec![Action::ClaimOwnership]);
+        assert_eq!(
+            fsm.release_to_phone(),
+            vec![
+                Action::ReleaseOwnership,
+                Action::PauseUntracked,
+                Action::DeactivateA2dp
+            ]
+        );
+        assert!(source_none(&mut fsm).is_empty());
+        assert_eq!(
+            fsm.state(),
+            Ownership::Peer {
+                reclaim_when_silent: false
+            }
+        );
+    }
 
     #[test]
     fn cooperative_handoff_never_reclaims_a_quiet_peer() {

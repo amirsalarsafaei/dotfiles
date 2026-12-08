@@ -938,11 +938,7 @@ async fn manual_route(
             .get(&mac)
             .map(|dm| (dm.get_aacp(), dm.get_media_controller()));
         if let Some((Some(aacp), Some(controller))) = handles {
-            controller
-                .lock()
-                .await
-                .handle_ownership_release(&aacp)
-                .await;
+            controller.lock().await.release_to_phone(&aacp).await;
         }
         if let Err(error) = device.disconnect().await {
             log::warn!("Could not release AirPods: {error}");

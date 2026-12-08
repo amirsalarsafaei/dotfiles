@@ -1,6 +1,7 @@
 use crate::bluetooth::aacp::AACPManager;
 use crate::bluetooth::aacp::AudioSource;
 use crate::bluetooth::aacp::AudioSourceType;
+use crate::bluetooth::aacp::ConnectedDevice;
 use crate::bluetooth::aacp::ControlCommandIdentifiers;
 use crate::bluetooth::aacp::EarDetectionStatus;
 use crate::config::Config;
@@ -1335,14 +1336,48 @@ impl MediaController {
         self.run_actions(actions, aacp).await;
     }
 
+    pub async fn release_to_phone(&self, aacp: &AACPManager) {
+        let actions = self.state.lock().await.handoff.release_to_phone();
+        self.run_actions(actions, aacp).await;
+    }
+
+    pub async fn update_laptop_priority(
+        &self,
+        aacp: &AACPManager,
+        previous: &[ConnectedDevice],
+        current: &[ConnectedDevice],
+    ) {
+        let local_mac = {
+            let state = self.state.lock().await;
+            if !matches!(state.handoff.state(), Ownership::ManualLaptop { .. }) {
+                return;
+            }
+            state.local_mac.clone()
+        };
+        if let Err(error) = aacp
+            .update_laptop_priority(&local_mac, previous, current)
+            .await
+        {
+            warn!("Could not set the AirPods connection priority: {error}");
+        }
+    }
+
     pub async fn use_on_laptop(&self, aacp: &AACPManager) {
-        let actions = {
+        let mut actions = {
             let mut state = self.state.lock().await;
             let peer_streaming = state.streaming_peer.is_some();
-            state.handoff.on_local_play(peer_streaming)
+            if state.config.automatic_takeover {
+                state.handoff.on_local_play(peer_streaming)
+            } else {
+                state.handoff.select_laptop(peer_streaming)
+            }
         };
+        let devices = aacp.state.lock().await.connected_devices.clone();
+        self.update_laptop_priority(aacp, &[], &devices).await;
+        if !actions.contains(&Action::ActivateA2dp) {
+            actions.push(Action::ActivateA2dp);
+        }
         self.run_actions(actions, aacp).await;
-        self.activate_a2dp_profile().await;
     }
 
     fn is_kdeconnect_service(service: &str) -> bool {
@@ -1444,7 +1479,11 @@ impl MediaController {
                     state.handoff.state(),
                     Ownership::Peer { .. } | Ownership::ReclaimPending { .. }
                 ),
-                !state.config.automatic_takeover && state.handoff.state() != Ownership::Linux,
+                !state.config.automatic_takeover
+                    && !matches!(
+                        state.handoff.state(),
+                        Ownership::Linux | Ownership::ManualLaptop { .. }
+                    ),
             )
         };
         if peer_owns || manual_unclaimed {

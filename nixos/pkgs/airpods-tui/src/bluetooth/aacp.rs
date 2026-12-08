@@ -33,6 +33,7 @@ pub mod opcodes {
     pub const PROXIMITY_KEYS_RSP: u8 = 0x31;
     pub const STEM_PRESS: u8 = 0x19;
     pub const CONNECTED_DEVICES: u8 = 0x2E;
+    pub const CONNECT_PRIORITY_LIST: u8 = 0x14;
     pub const AUDIO_SOURCE: u8 = 0x0E;
     /// Relayed by the AirPods to another connected Apple device.
     pub const SMART_ROUTING: u8 = 0x10;
@@ -204,6 +205,18 @@ pub struct ConnectedDevice {
     pub mac: String,
     pub info1: u8,
     pub info2: u8,
+}
+
+fn priority_pair(local_mac: &str, devices: &[ConnectedDevice]) -> Option<([Address; 2], bool)> {
+    let mut connected = devices.iter().filter(|device| device.info1 == 2);
+    let local = connected
+        .clone()
+        .find(|device| device.mac.eq_ignore_ascii_case(local_mac))?;
+    let peer = connected.find(|device| !device.mac.eq_ignore_ascii_case(local_mac))?;
+    Some((
+        [local.mac.parse().ok()?, peer.mac.parse().ok()?],
+        local.info2 & 1 != 0,
+    ))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -953,6 +966,28 @@ impl AACPManager {
         self.send_data_packet(&packet).await
     }
 
+    pub async fn update_laptop_priority(
+        &self,
+        local_mac: &str,
+        previous: &[ConnectedDevice],
+        current: &[ConnectedDevice],
+    ) -> Result<()> {
+        let Some((hosts, listed)) = priority_pair(local_mac, current) else {
+            return Ok(());
+        };
+        if let Some((old_hosts, was_listed)) = priority_pair(local_mac, previous)
+            && old_hosts == hosts
+            && (!was_listed || listed)
+        {
+            return Ok(());
+        }
+        let mut packet = vec![opcodes::CONNECT_PRIORITY_LIST, 0, 2];
+        for host in hosts {
+            packet.extend(host.0.iter().rev());
+        }
+        self.send_data_packet(&packet).await
+    }
+
     pub async fn send_set_feature_flags_packet(&self) -> Result<()> {
         let opcode = [opcodes::SET_FEATURE_FLAGS, 0x00];
         let data = [0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
@@ -1326,6 +1361,58 @@ mod tests {
             .await
             .ok()
             .flatten()
+    }
+
+    #[tokio::test]
+    async fn laptop_priority_lists_connected_hosts_once_and_restores_a_lost_entry() {
+        let laptop = "11:22:33:44:55:66";
+        let phone = "AA:BB:CC:DD:EE:FF";
+        let device = |mac: &str, info1, info2| ConnectedDevice {
+            mac: mac.into(),
+            info1,
+            info2,
+        };
+        let mut devices = vec![
+            device(phone, 2, 23),
+            device("AA:00:00:00:00:00", 0, 1),
+            device(laptop, 2, 0),
+        ];
+        let manager = AACPManager::new();
+        let (sender, mut packets) = mpsc::channel(8);
+        manager.state.lock().await.sender = Some(sender);
+        manager
+            .update_laptop_priority(laptop, &[], &devices[..2])
+            .await
+            .unwrap();
+        manager
+            .update_laptop_priority(laptop, &[], &devices[2..])
+            .await
+            .unwrap();
+        assert!(packets.try_recv().is_err());
+        let expected = pkt(&[
+            0x14, 0, 2, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA,
+        ]);
+        manager
+            .update_laptop_priority(laptop, &[], &devices)
+            .await
+            .unwrap();
+        assert_eq!(packets.try_recv().unwrap(), expected);
+        manager
+            .update_laptop_priority(laptop, &devices, &devices)
+            .await
+            .unwrap();
+        let unlisted = devices.clone();
+        devices[2].info2 = 1;
+        manager
+            .update_laptop_priority(laptop, &unlisted, &devices)
+            .await
+            .unwrap();
+        assert!(packets.try_recv().is_err());
+        manager
+            .update_laptop_priority(laptop, &devices, &unlisted)
+            .await
+            .unwrap();
+        assert_eq!(packets.try_recv().unwrap(), expected);
     }
 
     #[tokio::test]
