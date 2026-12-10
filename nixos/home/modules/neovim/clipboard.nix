@@ -57,8 +57,23 @@ in
           require("yanky").put(kind, mode == "v" or mode == "V" or mode == "\22")
         end
 
+        local function system_clipboard_available()
+          if
+            vim.env.WAYLAND_DISPLAY
+            and vim.fn.executable("wl-copy") == 1
+            and vim.fn.executable("wl-paste") == 1
+          then
+            return true
+          end
+          return vim.env.DISPLAY ~= nil
+            and (vim.fn.executable("xclip") == 1 or vim.fn.executable("xsel") == 1)
+        end
+
         function M.setup()
-          if (vim.env.SSH_TTY or vim.env.SSH_CONNECTION) and not vim.env.TMUX then
+          if
+            (vim.env.SSH_TTY or vim.env.SSH_CONNECTION or not system_clipboard_available())
+            and not vim.env.TMUX
+          then
             local osc52 = require("vim.ui.clipboard.osc52")
             local cache = {}
             local function copy(reg)

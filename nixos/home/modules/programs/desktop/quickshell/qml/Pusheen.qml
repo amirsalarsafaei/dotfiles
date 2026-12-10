@@ -11,6 +11,9 @@ Item {
     property real breath: 0
 
     readonly property color spark: Theme.heat
+    readonly property color coatTop: Qt.tint(Theme.muted, Theme.alpha(Theme.blue, 0.12))
+    readonly property color coatBottom: Qt.tint(coatTop, Theme.alpha(Theme.ink, 0.32))
+    readonly property color blushColor: Qt.tint(Theme.secondary, Theme.alpha(Theme.muted, 0.3))
     readonly property var quips: [
         "meow.",
         "mrrp.",
@@ -35,7 +38,15 @@ Item {
         "i found a warm spot.",
         "do not disturb. napping.",
         "the cursor moved. i chased it.",
-        "mrrp? mrow?"
+        "mrrp? mrow?",
+        "zzz.",
+        "so sleepy...",
+        "my eyes are closed for a reason.",
+        "wake me for treats.",
+        "mrrp... nap...",
+        "sleepy meow.",
+        "dreaming of treats.",
+        "just one more yawn."
     ]
 
     signal activated
@@ -80,7 +91,7 @@ Item {
             property: "breath"
             from: 0
             to: 1
-            duration: Perf.eco ? 4200 : 2600
+            duration: Perf.eco ? 5200 : 3400
             easing.type: Easing.InOutSine
         }
 
@@ -89,7 +100,7 @@ Item {
             property: "breath"
             from: 1
             to: 0
-            duration: Perf.eco ? 4200 : 2600
+            duration: Perf.eco ? 5200 : 3400
             easing.type: Easing.InOutSine
         }
     }
@@ -111,12 +122,123 @@ Item {
             color: Theme.alpha(Theme.ink, 0.5)
         }
 
-        Image {
+        Item {
+            id: pose
+
             anchors.fill: parent
-            source: Qt.resolvedUrl("textures/pusheen.png")
-            fillMode: Image.PreserveAspectFit
-            smooth: true
-            mipmap: true
+            rotation: (2 * pet.breath - 1) * 0.9
+            transformOrigin: Item.Bottom
+
+            Image {
+                id: sprite
+
+                width: 448
+                height: 508
+                source: Qt.resolvedUrl("textures/pusheen.png")
+                visible: false
+                smooth: true
+                mipmap: true
+            }
+
+            ShaderEffect {
+                readonly property real ratio: sprite.width / sprite.height
+
+                x: Math.round((pose.width - width) / 2)
+                y: Math.round((pose.height - height) / 2)
+                width: Math.min(pose.width, pose.height * ratio)
+                height: width / ratio
+
+                property var source: sprite
+                property color coatTop: pet.coatTop
+                property color coatBottom: pet.coatBottom
+                property color shade: Theme.ink
+                property color blush: pet.blushColor
+                property real blushAmount: 0.8
+
+                fragmentShader: Qt.resolvedUrl("shaders/pusheen.frag.qsb")
+            }
+        }
+
+        Item {
+            id: doze
+
+            x: 122
+            y: -6
+            opacity: pet.active && !pet.quoting ? 1 : 0
+            visible: opacity > 0.01
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 400
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            Repeater {
+                model: 3
+
+                Text {
+                    id: z
+
+                    required property int index
+
+                    x: index * 5
+                    y: 8
+                    opacity: 0
+                    text: "z"
+                    color: Theme.alpha(Theme.muted, 0.85)
+                    font.family: Theme.sans
+                    font.pixelSize: 11 + index * 4
+                    font.weight: Font.Medium
+
+                    SequentialAnimation {
+                        running: pet.active
+                        loops: Animation.Infinite
+
+                        PauseAnimation {
+                            duration: index * 1150
+                        }
+
+                        ParallelAnimation {
+                            NumberAnimation {
+                                target: z
+                                property: "y"
+                                from: 8
+                                to: -16 + index * 3
+                                duration: 3000
+                                easing.type: Easing.InOutSine
+                            }
+
+                            SequentialAnimation {
+                                NumberAnimation {
+                                    target: z
+                                    property: "opacity"
+                                    from: 0
+                                    to: 0.32 + index * 0.08
+                                    duration: 700
+                                    easing.type: Easing.OutCubic
+                                }
+
+                                PauseAnimation {
+                                    duration: 1100
+                                }
+
+                                NumberAnimation {
+                                    target: z
+                                    property: "opacity"
+                                    to: 0
+                                    duration: 1200
+                                    easing.type: Easing.InCubic
+                                }
+                            }
+                        }
+
+                        PauseAnimation {
+                            duration: 900
+                        }
+                    }
+                }
+            }
         }
 
         Shape {

@@ -1029,6 +1029,7 @@ let
     {
       name,
       authVar,
+      keyFile ? "",
     }:
     ''
       unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
@@ -1036,13 +1037,17 @@ let
       if [ -z "$key" ]; then
         key="$(${lib.getExe' pkgs.libsecret "secret-tool"} lookup service claude variant ${name} 2>/dev/null || true)"
       fi
+      key_file="$HOME/${keyFile}"
+      if [ -z "$key" ] && [ -f "$key_file" ]; then
+        key="$(cat "$key_file")"
+      fi
       if [ -z "$key" ]; then
         printf '${name}: keyring item unavailable; unlock the keyring or run secret set api-key ${name}\n' >&2
         exit 1
       fi
 
       export ${authVar}="$key"
-      unset key
+      unset key key_file
     '';
 
   customProviderAutoModeText =
@@ -1199,6 +1204,7 @@ let
       ${sessionMarkerText}
       ${mkKeyAuth {
         name = "personal-deepseek-claude";
+        keyFile = "personal-deepseek";
         authVar = "ANTHROPIC_API_KEY";
       }}
       export CLAUDE_VARIANT_NAME="personal-deepseek-claude"
@@ -2212,7 +2218,7 @@ in
     };
     enablePersonalDeepseek = lib.mkEnableOption ''
       personal-deepseek-claude with a separate profile and keyring entry,
-      without work plugins
+      falling back to ~/personal-deepseek, without work plugins
     '';
     enableWork = mkWorkEnableOption "Install the work-claude variant (work-host only)";
     enableCodex = mkWorkEnableOption "Use Claude Code with a Codex subscription";
