@@ -312,21 +312,25 @@ in
   # Trust the local CA from the ebpf-proxything study project system-wide.
   security.pki.certificates = [ ebpfProxythingCa ];
 
-  specialisation.on-the-go.configuration = {
-    system.nixos.tags = [ "on-the-go" ];
+  specialisation.hybrid.configuration = {
+    system.nixos.tags = [ "hybrid" ];
     hardware.nvidia.prime = {
       offload.enable = lib.mkForce true;
       offload.enableOffloadCmd = lib.mkForce true;
       sync.enable = lib.mkForce false;
     };
     environment.sessionVariables = {
-      AQ_DRM_DEVICES = "/dev/dri/card2:/dev/dri/card1";
-      WLR_DRM_DEVICES = "/dev/dri/card2:/dev/dri/card1";
+      AQ_DRM_DEVICES = "/dev/dri/card2";
+      WLR_DRM_DEVICES = "/dev/dri/card2";
+      # glvnd initializes every listed vendor, and loading NVIDIA's EGL vendor
+      # opens /dev/nvidia0, which keeps the dGPU out of runtime suspend.
+      # nvidia-offload uses GLX/Vulkan, so it does not need the EGL vendor.
+      __EGL_VENDOR_LIBRARY_FILENAMES = "/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json";
     };
   };
 
-  specialisation.low-power.configuration = {
-    system.nixos.tags = [ "low-power" ];
+  specialisation.integrated.configuration = {
+    system.nixos.tags = [ "integrated" ];
 
     custom.powerProfile = "low-power";
 
