@@ -7,6 +7,44 @@
 let
   cfg = config.custom.agentSkills;
 
+  samberGoSkills = [
+    "golang-benchmark"
+    "golang-cli"
+    "golang-code-style"
+    "golang-concurrency"
+    "golang-context"
+    "golang-continuous-integration"
+    "golang-data-structures"
+    "golang-database"
+    "golang-dependency-injection"
+    "golang-dependency-management"
+    "golang-design-patterns"
+    "golang-documentation"
+    "golang-error-handling"
+    "golang-gopls"
+    "golang-grpc"
+    "golang-how-to"
+    "golang-lint"
+    "golang-modernize"
+    "golang-naming"
+    "golang-observability"
+    "golang-performance"
+    "golang-pkg-go-dev"
+    "golang-popular-libraries"
+    "golang-project-layout"
+    "golang-refactoring"
+    "golang-safety"
+    "golang-samber-slog"
+    "golang-security"
+    "golang-spf13-cobra"
+    "golang-spf13-viper"
+    "golang-stay-updated"
+    "golang-stretchr-testify"
+    "golang-structs-interfaces"
+    "golang-testing"
+    "golang-troubleshooting"
+  ];
+
   claudeMode = config.custom.claudeCode.defaultSkillMode or null;
 
   agentLib = import (inputs.agent-skills.outPath + "/lib") {
@@ -62,6 +100,12 @@ let
       };
     in
     builtins.attrNames (lib.filterAttrs (_: skill: (skill.agents or null) == null) selection);
+
+  defaultSkillOverrides =
+    lib.optionalAttrs (claudeMode != null) (lib.genAttrs installedSkillIds (_: claudeMode))
+    // lib.genAttrs (lib.filter (id: lib.elem id installedSkillIds) samberGoSkills) (_: "name-only")
+    // lib.optionalAttrs (lib.elem "nix-environment" installedSkillIds) { nix-environment = "on"; }
+    // lib.optionalAttrs (lib.elem "golang-how-to" installedSkillIds) { golang-how-to = "on"; };
 in
 {
   imports = [
@@ -85,7 +129,7 @@ in
 
     localPath = lib.mkOption {
       type = with lib.types; nullOr path;
-      default = null;
+      default = inputs.self + "/skills";
       example = lib.literalExpression "inputs.self + \"/skills\"";
       description = ''
         Path to a directory containing personal SKILL.md directories. When
@@ -100,7 +144,12 @@ in
 
     sources = lib.mkOption {
       type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
-      default = { };
+      default = {
+        samber-go = {
+          input = "samber-go-skills";
+          subdir = "skills";
+        };
+      };
       example = lib.literalExpression ''
         {
           anthropic = {
@@ -120,7 +169,11 @@ in
 
     skills = lib.mkOption {
       type = with lib.types; listOf str;
-      default = [ ];
+      default = [
+        "nix-environment"
+        "navi-cheats"
+      ]
+      ++ samberGoSkills;
       example = [
         "local/my-skill"
         "samber-go/golang-stretchr-testify"
@@ -173,9 +226,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    custom.claudeCode.skillOverrides = lib.mkIf (claudeMode != null) (
-      lib.genAttrs installedSkillIds (_: lib.mkDefault claudeMode)
-    );
+    custom.claudeCode.skillOverrides = lib.mapAttrs (_: lib.mkDefault) defaultSkillOverrides;
 
     programs.agent-skills = {
       enable = true;

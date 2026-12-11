@@ -160,6 +160,7 @@ let
         readonly property string agents: "${lib.getExe scripts.agents}"
         readonly property string airpodsDir: "${config.custom.airpods.stateDir}"
         readonly property string workNetDir: "${lib.optionalString config.custom.work.enable config.custom.work.networkStateDir}"
+        readonly property string workDir: "${lib.optionalString config.custom.work.enable config.custom.work.workspaceDir}"
         readonly property string defguard: "${lib.getExe pkgs.local.defguard-client}"
         readonly property var defguardStatus: ["${lib.getExe' pkgs.coreutils "timeout"}", "5s", defguard, "status", "--json"]
         readonly property string uwsm: "${lib.getExe (osConfig.programs.uwsm.package or pkgs.uwsm)}"

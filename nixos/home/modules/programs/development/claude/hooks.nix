@@ -174,13 +174,13 @@ let
     text = builtins.readFile ./scripts/heal-claude-json.sh;
   };
 
-  devarSkillUsageRecorder = pkgs.writeShellApplication {
-    name = "claude-devar-skill-usage";
+  localPluginSkillUsageRecorder = pkgs.writeShellApplication {
+    name = "claude-local-plugin-skill-usage";
     runtimeInputs = [ pkgs.jq ];
     text = ''
       skill=$(jq -er '.skill_name // empty' 2>/dev/null) || exit 0
       if [ -n "$skill" ]; then
-        ${lib.escapeShellArg cfg.devarLauncher} usage record skill "$skill" || true
+        ${lib.escapeShellArg cfg.localPlugin.launcher} usage record skill "$skill" || true
       fi
     '';
   };
@@ -303,19 +303,21 @@ let
       UserPromptSubmit = [ { hooks = [ hook ]; } ];
     };
 
-  devarSkillUsageHooks = lib.optionalAttrs cfg.enableDevar {
-    PostToolUse = [
+  localPluginSkillUsageHooks =
+    lib.optionalAttrs (cfg.localPlugin.enable && cfg.localPlugin.launcher != "")
       {
-        matcher = "Skill";
-        hooks = [
+        PostToolUse = [
           {
-            type = "command";
-            command = lib.getExe devarSkillUsageRecorder;
+            matcher = "Skill";
+            hooks = [
+              {
+                type = "command";
+                command = lib.getExe localPluginSkillUsageRecorder;
+              }
+            ];
           }
         ];
-      }
-    ];
-  };
+      };
 in
 {
   inherit
@@ -328,6 +330,6 @@ in
     agentStatusHooks
     ntfyHooks
     claudeIpGuardHooks
-    devarSkillUsageHooks
+    localPluginSkillUsageHooks
     ;
 }

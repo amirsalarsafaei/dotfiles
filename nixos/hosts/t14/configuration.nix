@@ -29,7 +29,7 @@ in
     powerProfile = "performance";
     batteryPowerProfile = "power-saver";
     hyprland = {
-      monitorConfig = "desc:LG Electronics LG Ultra HD,2560x1440@60,auto,auto";
+      monitors."desc:LG Electronics LG Ultra HD".mode = "2560x1440@60";
       xwaylandDpi = 144;
       compactOutput = "eDP-1";
     };

@@ -34,6 +34,8 @@ Treat this as a Nix module-system project. Before editing, identify whether the 
 
 `flake/` contains ordinary functions, not NixOS modules. Keep application settings in their feature modules. Keep profile imports explicit; do not automatically import every file in a directory. Add an enable option when a reusable feature needs independent selection, rather than wrapping every small file in a new abstraction. Do not introduce flake frameworks or additional nesting merely to reorganize files.
 
+Full project layout, option design, private-file obscurity, and code convention standards live in `docs/conventions.md` — follow them for all new modules, options, and refactors.
+
 NixOS hosts are `g14`, `t14`, and `franksalar`; they integrate Home Manager. The standalone output is `homeConfigurations."amirsalar@orangepi"` on aarch64. Desktop hosts default to NixOS base + desktop and Home Manager full. Franksalar selects NixOS base + server and Home Manager server, with SOPS disabled; OrangePi selects Home Manager base + shell + editor. Preserve these boundaries when sharing modules.
 
 ## Module-system rules

@@ -24,13 +24,12 @@ let
     batch = 2048;
     cacheTypeK = "q8_0";
     cacheTypeV = "q8_0";
-    mlock = true;
     cacheRam = 8192;
     moeCacheMib = 0;
     specType = "none";
     specDraftN = 2;
     pleCpu = false;
-    loadMode = "auto";
+    loadMode = "mmap+mlock";
     lazyMode = "auto";
     reasoning = "auto";
   };
@@ -56,7 +55,6 @@ let
         parallel = 2;
         cacheTypeK = "q8_0";
         cacheTypeV = "q8_0";
-        mlock = false;
         cacheRam = 2048;
         moeCacheMib = 512;
         specType = "draft-mtp";
@@ -160,7 +158,7 @@ let
     let
       p = defaultProfile // r;
     in
-    "${r.pattern}) gpu_layers=${toString p.gpuLayers} n_cpu_moe=${toString p.nCpuMoe} threads=${toString p.threads} ubatch=${toString p.ubatch} ctx_size=${toString p.ctxSize} parallel=${toString p.parallel} threads_batch=${toString p.threadsBatch} batch=${toString p.batch} cache_type_k=${p.cacheTypeK} cache_type_v=${p.cacheTypeV} mlock=${flag p.mlock} cache_ram=${toString p.cacheRam} moe_cache_mib=${toString p.moeCacheMib} spec_type=${p.specType} spec_draft_n=${toString p.specDraftN} ple_cpu=${flag p.pleCpu} load_mode=${p.loadMode} lazy_mode=${p.lazyMode} reasoning=${p.reasoning} ;;"
+    "${r.pattern}) gpu_layers=${toString p.gpuLayers} n_cpu_moe=${toString p.nCpuMoe} threads=${toString p.threads} ubatch=${toString p.ubatch} ctx_size=${toString p.ctxSize} parallel=${toString p.parallel} threads_batch=${toString p.threadsBatch} batch=${toString p.batch} cache_type_k=${p.cacheTypeK} cache_type_v=${p.cacheTypeV} cache_ram=${toString p.cacheRam} moe_cache_mib=${toString p.moeCacheMib} spec_type=${p.specType} spec_draft_n=${toString p.specDraftN} ple_cpu=${flag p.pleCpu} load_mode=${p.loadMode} lazy_mode=${p.lazyMode} reasoning=${p.reasoning} ;;"
   ) profileRules;
 
   aliasCase = lib.concatStringsSep "\n    " (
@@ -181,7 +179,6 @@ let
       ubatch=${toString defaultProfile.ubatch}
       cache_type_k=${defaultProfile.cacheTypeK}
       cache_type_v=${defaultProfile.cacheTypeV}
-      mlock=${flag defaultProfile.mlock}
       cache_ram=${toString defaultProfile.cacheRam}
       moe_cache_mib=${toString defaultProfile.moeCacheMib}
       spec_type=${defaultProfile.specType}
@@ -208,7 +205,6 @@ let
         parallel="''${LLM_PARALLEL:-$parallel}"
         cache_type_k="''${LLM_CACHE_TYPE_K:-$cache_type_k}"
         cache_type_v="''${LLM_CACHE_TYPE_V:-$cache_type_v}"
-        mlock="''${LLM_MLOCK:-$mlock}"
         cache_ram="''${LLM_CACHE_RAM:-$cache_ram}"
         moe_cache_mib="''${LLM_MOE_CACHE_MIB:-$moe_cache_mib}"
         spec_type="''${LLM_SPEC_TYPE:-$spec_type}"
@@ -245,7 +241,6 @@ let
     LLM_UBATCH=$ubatch
     LLM_CACHE_TYPE_K=$cache_type_k
     LLM_CACHE_TYPE_V=$cache_type_v
-    LLM_MLOCK=$mlock
     LLM_CACHE_RAM=$cache_ram
     LLM_MOE_CACHE_MIB=$moe_cache_mib
     LLM_SPEC_TYPE=$spec_type

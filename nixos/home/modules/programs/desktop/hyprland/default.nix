@@ -9,7 +9,7 @@
 }:
 let
   hyprCfg = osConfig.custom.hyprland or { };
-  monitorConfig = hyprCfg.monitorConfig or "";
+  monitors = hyprCfg.monitors or { };
   xwaylandDpi = hyprCfg.xwaylandDpi or null;
   compactOutput = hyprCfg.compactOutput or null;
 
@@ -39,34 +39,34 @@ let
 
   luaString = builtins.toJSON;
 
-  monitorRule =
+  monitorEntries = lib.mapAttrsToList (output: cfg: {
+    inherit output;
+    inherit (cfg)
+      mode
+      position
+      scale
+      bitdepth
+      cm
+      ;
+  }) monitors;
+
+  renderMonitorRule =
+    rule:
     let
-      fields = map lib.trim (lib.splitString "," monitorConfig);
+      fields = [
+        "output = ${luaString rule.output}"
+        "mode = ${luaString rule.mode}"
+        "position = ${luaString rule.position}"
+        "scale = ${luaString rule.scale}"
+      ]
+      ++ lib.optional (rule.bitdepth != null) "bitdepth = ${toString rule.bitdepth}"
+      ++ lib.optional (rule.cm != null) "cm = ${luaString rule.cm}";
     in
-    if lib.trim monitorConfig == "" then
-      {
-        output = "";
-        mode = "preferred";
-        position = "auto";
-        scale = "auto";
-      }
-    else if builtins.length fields != 4 then
-      throw "custom.hyprland.monitorConfig must be output,mode,position,scale, got: ${monitorConfig}"
-    else
-      {
-        output = builtins.elemAt fields 0;
-        mode = builtins.elemAt fields 1;
-        position = builtins.elemAt fields 2;
-        scale = builtins.elemAt fields 3;
-      };
+    "hl.monitor({ ${lib.concatStringsSep ", " fields} })";
 
   monitorRules = lib.concatStringsSep "\n      " (
-    lib.optional (
-      monitorRule.output != ""
-    ) ''hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })''
-    ++ [
-      "hl.monitor({ output = ${luaString monitorRule.output}, mode = ${luaString monitorRule.mode}, position = ${luaString monitorRule.position}, scale = ${luaString monitorRule.scale} })"
-    ]
+    [ ''hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })'' ]
+    ++ map renderMonitorRule monitorEntries
   );
 
   scripts = import ./scripts.nix {
@@ -75,7 +75,7 @@ let
       lib
       osConfig
       config
-      monitorRule
+      monitorEntries
       compactOutput
       ;
   };

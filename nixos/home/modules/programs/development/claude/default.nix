@@ -74,7 +74,6 @@ let
     "enableDeepseek"
     "enableKimi"
     "enableOrca"
-    "enableDevar"
   ];
 
   workShareVariants = lib.filter (v: v.shareGroup == "work") variants.enabledVariants;
@@ -109,10 +108,17 @@ in
         post_command_discovery_hook = lib.getExe variants.claudeZellijResurrect;
       };
 
-      assertions = map (name: {
-        assertion = cfg.${name} -> config.custom.work.enable;
-        message = "custom.claudeCode.${name} is work-only and requires custom.work.enable.";
-      }) workOnlyOptions;
+      assertions =
+        map (name: {
+          assertion = cfg.${name} -> config.custom.work.enable;
+          message = "custom.claudeCode.${name} is work-only and requires custom.work.enable.";
+        }) workOnlyOptions
+        ++ [
+          {
+            assertion = cfg.localPlugin.enable -> config.custom.work.enable;
+            message = "custom.claudeCode.localPlugin.enable is work-only and requires custom.work.enable.";
+          }
+        ];
     }
 
     (lib.mkIf cfg.sandbox.enable {
@@ -138,6 +144,10 @@ in
         file = lib.mkMerge (
           map variants.mkVariantFiles variants.enabledVariants
           ++ [
+            {
+              ${mcp.nixosMcpConfigRel}.text = builtins.toJSON mcp.nixosMcpServers;
+              ${mcp.githubMcpConfigRel}.text = builtins.toJSON mcp.githubMcpServers;
+            }
             (builtins.listToAttrs (
               map (
                 browser:
@@ -181,6 +191,24 @@ in
               '*:: :_default'
           '';
         }
+        // lib.optionalAttrs (cfg.enable && cfg.enableGeminiClaude) {
+          "_gemini-claude" = ''
+            #compdef gemini-claude
+
+            _arguments \
+              ${variants.commonFlagsZshArgs} \
+              '--login[sign in with the Google account that has AI Pro]' \
+              '--usage[show Antigravity quota and reset times]' \
+              '--models[list models advertised by the Antigravity gateway]' \
+              '--balanced[Gemini Neon main, Hydrogen helpers/subagents (default)]' \
+              '--deep[Gemini Carbon main, Neon helpers/subagents]' \
+              '--fast[Gemini Hydrogen for everything]' \
+              '--opus[Opus main, Gemini Neon subagents and helpers]' \
+              '--sonnet[Sonnet main, Gemini Neon subagents and helpers]' \
+              '--mix[alias for --opus]' \
+              '*:: :_default'
+          '';
+        }
         // {
           "_claude-mcp" = ''
             #compdef ${lib.concatStringsSep " " variants.mcpCompVariants}
@@ -189,8 +217,6 @@ in
               ${variants.commonFlagsZshArgs} \
               '--agentic-mcps[attach agentic-development-mcps for this launch]' \
               '--gitlab-mcp[allow the gitlab_* tool family on agentic-development-mcps]' \
-              '--nixos[attach mcp-nixos (nixpkgs/NixOS/Home Manager/nix-darwin search)]' \
-              '--github-mcp[attach read-only GitHub MCP via gh auth token]' \
               '--search[attach the DeepSeek Search & Fetch MCP server (deepseek variants only)]' \
               '*:: :_default'
           '';
@@ -210,7 +236,9 @@ in
     })
 
     (lib.mkIf (cfg.enable && cfg.enableGeminiClaude) {
-      systemd.user.services.gemini-claude-proxy = variants.geminiGateway.service;
+      systemd.user = {
+        inherit (variants.geminiClaudeUnits) services paths;
+      };
     })
 
     (lib.mkIf (cfg.workMcpUrl != "" && cfg.enable && cfg.enablePersonal) {
@@ -242,16 +270,6 @@ in
             )
           );
     })
-
-    (lib.mkIf
-      (cfg.enable && (cfg.enablePersonal || cfg.enablePersonalDeepseek || cfg.enableGeminiClaude))
-      {
-        home.file = {
-          ${mcp.nixosMcpConfigRel}.text = builtins.toJSON mcp.nixosMcpServers;
-          ${mcp.githubMcpConfigRel}.text = builtins.toJSON mcp.githubMcpServers;
-        };
-      }
-    )
 
     (lib.mkIf (cfg.enable && (cfg.enableDeepseek || cfg.enablePersonalDeepseek)) {
       home.file.${mcp.deepseekSearchMcpConfigRel}.text = builtins.toJSON mcp.deepseekSearchMcpServers;

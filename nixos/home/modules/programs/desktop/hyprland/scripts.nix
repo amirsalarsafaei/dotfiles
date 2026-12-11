@@ -3,11 +3,12 @@
   lib,
   osConfig ? { },
   config,
-  monitorRule,
+  monitorEntries,
   compactOutput,
 }:
 let
   uwsmPkg = osConfig.programs.uwsm.package or pkgs.uwsm;
+  monitorsJson = builtins.toJSON monitorEntries;
 
   pinnedJq = ''
     def pinned($p):
@@ -15,6 +16,10 @@ let
       then ((.description // "") | ascii_downcase | contains($p[5:] | ascii_downcase))
       else .name == $p
       end;
+
+    def match_rule($rules):
+      . as $m
+      | first($rules[] | select($m | pinned(.output))) // {};
   '';
 
   screenshot = pkgs.writeShellApplication {
@@ -49,13 +54,20 @@ let
       }
       case "''${1:-}" in
         on)
-          hyprctl eval "hl.monitor({ output = $(q "$2"), mode = $(q "$3"), position = $(q "$4"), scale = $(q "$5"), disabled = false, mirror = $(q "$6") })" >/dev/null
+          extra=""
+          if [ -n "''${7:-}" ]; then
+            extra="$extra, bitdepth = $7"
+          fi
+          if [ -n "''${8:-}" ]; then
+            extra="$extra, cm = $(q "$8")"
+          fi
+          hyprctl eval "hl.monitor({ output = $(q "$2"), mode = $(q "$3"), position = $(q "$4"), scale = $(q "$5"), disabled = false, mirror = $(q "$6")$extra })" >/dev/null
           ;;
         off)
           hyprctl eval "hl.monitor({ output = $(q "$2"), disabled = true })" >/dev/null
           ;;
         *)
-          echo "usage: hypr-monitor on OUTPUT MODE POSITION SCALE MIRROR | off OUTPUT" >&2
+          echo "usage: hypr-monitor on OUTPUT MODE POSITION SCALE MIRROR [BITDEPTH] [CM] | off OUTPUT" >&2
           exit 2
           ;;
       esac
@@ -78,20 +90,14 @@ let
 
       restore_panel() {
         hyprctl monitors all -j \
-          | jq -r \
-            --arg pin ${lib.escapeShellArg monitorRule.output} \
-            --arg mode ${lib.escapeShellArg monitorRule.mode} \
-            --arg position ${lib.escapeShellArg monitorRule.position} \
-            --arg scale ${lib.escapeShellArg monitorRule.scale} '
+          | jq -r --argjson rules ${lib.escapeShellArg monitorsJson} '
             ${pinnedJq}
             .[] | select(.name | startswith("eDP"))
-            | if pinned($pin)
-              then "\(.name) \($mode) \($position) \($scale)"
-              else "\(.name) preferred auto auto"
-              end
+            | match_rule($rules) as $r
+            | "\(.name)|\($r.mode // "preferred")|\($r.position // "auto")|\($r.scale // "auto")|\($r.bitdepth // "")|\($r.cm // "")"
           ' \
-          | while read -r panel mode position scale; do
-              hypr-monitor on "$panel" "$mode" "$position" "$scale" ""
+          | while IFS='|' read -r panel mode position scale bitdepth cm; do
+              hypr-monitor on "$panel" "$mode" "$position" "$scale" "" "$bitdepth" "$cm"
             done
       }
 
@@ -226,15 +232,17 @@ let
       panel=$(jq -r '[.[] | select(.name | startswith("eDP")) | .name][0] // empty' <<< "$monitors")
       mapfile -t externals < <(jq -r '.[] | select(.name | startswith("eDP") | not) | .name' <<< "$monitors")
 
-      external_mode() {
-        jq -r \
-          --arg name "$1" \
-          --arg pin ${lib.escapeShellArg monitorRule.output} \
-          --arg mode ${lib.escapeShellArg monitorRule.mode} '
-          ${pinnedJq}
-          first(.[] | select(.name == $name) | if pinned($pin) then $mode else "preferred" end)
-          // "preferred"
-        ' <<< "$monitors"
+      enable_external() {
+        local output=$1 position=$2 mode bitdepth cm
+        IFS='|' read -r mode bitdepth cm < <(
+          jq -r --arg name "$output" --argjson rules ${lib.escapeShellArg monitorsJson} '
+            ${pinnedJq}
+            (first(.[] | select(.name == $name)) // {})
+            | match_rule($rules) as $r
+            | "\($r.mode // "preferred")|\($r.bitdepth // "")|\($r.cm // "")"
+          ' <<< "$monitors"
+        )
+        hypr-monitor on "$output" "$mode" "$position" auto "" "$bitdepth" "$cm"
       }
 
       if [ "''${#externals[@]}" -eq 0 ]; then
@@ -267,7 +275,7 @@ let
             "Extend above") position=auto-up ;;
             "Extend below") position=auto-down ;;
           esac
-          hypr-monitor on "$external" "$(external_mode "$external")" "$position" auto ""
+          enable_external "$external" "$position"
           display-lid sync
           ;;
         "Mirror laptop")
@@ -275,7 +283,7 @@ let
           hypr-monitor on "$external" preferred auto auto "$panel"
           ;;
         "External only")
-          hypr-monitor on "$external" "$(external_mode "$external")" auto auto ""
+          enable_external "$external" auto
           hypr-monitor off "$panel"
           ;;
         "Laptop only")
@@ -287,7 +295,7 @@ let
         "Reset")
           display-lid open
           for output in "''${externals[@]}"; do
-            hypr-monitor on "$output" "$(external_mode "$output")" auto auto ""
+            enable_external "$output" auto
           done
           display-lid sync
           ;;

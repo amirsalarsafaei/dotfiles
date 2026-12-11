@@ -1,7 +1,6 @@
 {
   lib,
   pkgs,
-  secrets,
   config,
   inputs,
   ...
@@ -315,12 +314,6 @@ in
     services.dbus.packages = [
       pkgs.gcr_4
     ];
-
-    environment.variables = lib.mkIf (!config.custom.host.isWork) {
-      GOOGLE_DEFAULT_CLIENT_ID = secrets.google.clientId;
-      GOOGLE_DEFAULT_CLIENT_SECRET = secrets.google.clientSecret;
-      GOOGLE_API_KEY = secrets.google.apiKey;
-    };
 
     services.pcscd.enable = true;
 

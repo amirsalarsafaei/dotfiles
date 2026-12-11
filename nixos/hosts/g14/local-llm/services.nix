@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   spec,
@@ -31,7 +32,6 @@ let
       [ "$ple_cpu" = 1 ] && args+=(-ot per_layer_token_embd=CPU)
       [ "$moe_cache_mib" -gt 0 ] && args+=(--moe-cache-mib "$moe_cache_mib")
       [ "$spec_type" != none ] && args+=(--spec-type "$spec_type" --spec-draft-n-max "$spec_draft_n")
-      [ "$mlock" = 1 ] && args+=(--mlock)
       [ "$reasoning" != auto ] && args+=(--reasoning "$reasoning")
 
       exec llama-server \
@@ -52,7 +52,7 @@ let
         --cache-reuse 256 \
         --cache-ram "$cache_ram" \
         --temp 0.3 --top-p 0.9 --top-k 40 --min-p 0.05 \
-        --jinja --reasoning-preserve --no-webui --metrics
+        --jinja --reasoning-preserve --no-ui --metrics
     '';
   };
 in
@@ -158,6 +158,11 @@ in
       after = [ "llama-swap.service" ];
       wants = [ "llama-swap.service" ];
     };
+
+    open-webui = lib.mkIf config.services.open-webui.enable {
+      after = [ "litellm.service" ];
+      wants = [ "litellm.service" ];
+    };
   };
 
   services.open-webui = {
@@ -166,6 +171,8 @@ in
       SCARF_NO_ANALYTICS = "True";
       DO_NOT_TRACK = "True";
       ANONYMIZED_TELEMETRY = "False";
+      ENABLE_PERSISTENT_CONFIG = "False";
+      ENABLE_OPENAI_API = "True";
       OPENAI_API_BASE_URL = "http://127.0.0.1:${toString spec.litellmPort}/v1";
       OPENAI_API_BASE_URLS = "http://127.0.0.1:${toString spec.litellmPort}/v1";
       OPENAI_API_KEY = spec.localProxyKey;

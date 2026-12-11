@@ -71,14 +71,6 @@ let
     "off"
   ];
 
-  mkWorkEnableOption =
-    description:
-    lib.mkEnableOption description
-    // {
-      default = config.custom.work.enable;
-      defaultText = lib.literalExpression "config.custom.work.enable";
-    };
-
   mkMode =
     name: default:
     lib.mkOption {
@@ -115,34 +107,76 @@ in
     description = "Additional allow permission rules for work variants.";
   };
 
-  workPathGuardPattern = lib.mkOption {
-    type = lib.types.str;
-    default = "";
-    description = "Glob pattern triggering a confirmation prompt when launching personal-claude inside work paths.";
+  pathGuard = {
+    pattern = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Glob pattern triggering a confirmation prompt when launching personal agents inside guarded paths.";
+    };
+    exclude = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Glob pattern exempted from pathGuard.pattern.";
+    };
   };
 
-  workPathGuardExclude = lib.mkOption {
-    type = lib.types.str;
-    default = "";
-    description = "Glob pattern exempted from workPathGuardPattern.";
-  };
-
-  devarDir = lib.mkOption {
-    type = lib.types.str;
-    default = "";
-    description = "Local directory for the work plugin marketplace checkout.";
-  };
-
-  devarLauncher = lib.mkOption {
-    type = lib.types.str;
-    default = "";
-    description = "Absolute path to the work tool launcher binary.";
-  };
-
-  devarCacheDir = lib.mkOption {
-    type = lib.types.str;
-    default = "${homeDir}/.cache/devar/repos";
-    description = "Cache directory readable by the work plugin.";
+  localPlugin = {
+    enable = lib.mkEnableOption "directory-backed local plugin marketplace for work variants";
+    marketplaceName = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Marketplace key registered in extraKnownMarketplaces.";
+    };
+    pluginId = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Plugin identifier enabled in enabledPlugins.";
+    };
+    disableFlag = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Optional CLI flag that disables the local plugin for one launch.";
+    };
+    disableDesc = lib.mkOption {
+      type = lib.types.str;
+      default = "disable the local plugin for this launch";
+      description = "Completion description for disableFlag.";
+    };
+    dir = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Local directory for the plugin marketplace checkout.";
+    };
+    launcher = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Absolute path to the plugin launcher binary used for skill usage recording.";
+    };
+    cacheDir = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Cache directory readable by the local plugin.";
+    };
+    allowPermissions = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Additional allow permission rules granted when localPlugin is enabled.";
+    };
+    securityFlag = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Optional CLI flag that unblocks securityDenyTools for one launch.";
+    };
+    securityDesc = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Completion description for securityFlag.";
+    };
+    securityDenyTools = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Tools denied by default unless securityFlag is passed.";
+    };
   };
 
   pluginEnvironmentFlags = lib.mkOption {
@@ -159,22 +193,26 @@ in
     description = "Launcher flags that set plugin environment variables for one Claude session.";
   };
 
-  enableGlm = mkWorkEnableOption "Route claude through GLM";
-  enableDeepseek = mkWorkEnableOption "deepseek-claude using keyring";
-  enableKimi = mkWorkEnableOption "kimi-claude using keyring";
-  enableOrca = mkWorkEnableOption "orca-claude using keyring";
+  enableGlm = lib.mkEnableOption "Route claude through GLM";
+  enableDeepseek = lib.mkEnableOption "deepseek-claude using keyring";
+  enableKimi = lib.mkEnableOption "kimi-claude using keyring";
+  enableOrca = lib.mkEnableOption "orca-claude using keyring";
   orcaBaseUrl = lib.mkOption {
     type = lib.types.str;
     default = "";
     description = "Anthropic-compatible gateway URL for orca-claude.";
   };
+  orcaModel = lib.mkOption {
+    type = lib.types.str;
+    default = "";
+    description = "Model identifier used by orca-claude.";
+  };
   enablePersonalDeepseek = lib.mkEnableOption "personal-deepseek-claude without work plugins";
-  enableWork = mkWorkEnableOption "work-claude variant";
-  enableCodex = mkWorkEnableOption "Use Claude Code with a Codex subscription";
+  enableWork = lib.mkEnableOption "work-claude variant";
+  enableCodex = lib.mkEnableOption "Use Claude Code with a Codex subscription";
   enableGeminiClaude = lib.mkEnableOption "gemini-claude variant via local CLIProxyAPI";
   enableLocal = lib.mkEnableOption "local-claude variant via LiteLLM -> llama-swap";
   enablePersonal = lib.mkEnableOption "personal-claude variant with fail-closed Iran IP guard";
-  enableDevar = mkWorkEnableOption "work plugin marketplace in work variants";
   enableCaveman = lib.mkEnableOption "caveman output-compression plugin";
 
   cavemanMode = {
@@ -227,7 +265,7 @@ in
     };
     workSplit = lib.mkOption {
       type = lib.types.lines;
-      default = builtins.readFile ./context/work-split.md;
+      default = "";
       description = "CLAUDE.md section for non-personal variants on work machines.";
     };
     noPush = lib.mkOption {

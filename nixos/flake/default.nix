@@ -179,7 +179,13 @@ in
       python = import ./python-shell.nix { inherit pkgs; };
       python-data = import ./python-shell.nix {
         inherit pkgs;
-        dataScience = true;
+        name = "python-data";
+        extraPackages = ps: [
+          ps.jupyterlab
+          ps.notebook
+          ps.ipykernel
+          ps.scikit-learn
+        ];
       };
     }
     // lib.optionalAttrs (system == systems.x86_64) {

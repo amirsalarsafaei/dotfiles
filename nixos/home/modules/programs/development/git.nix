@@ -4,10 +4,18 @@
   ...
 }:
 {
-  options.custom.git.signingKey = lib.mkOption {
-    type = lib.types.str;
-    default = "A105BF23339D1DE6";
-    description = "GPG signing key ID for personal git commits.";
+  options.custom.git = {
+    defaultUser.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Configure default git user name, email, and GPG signing key.";
+    };
+
+    signingKey = lib.mkOption {
+      type = lib.types.str;
+      default = "A105BF23339D1DE6";
+      description = "GPG signing key ID for git commits.";
+    };
   };
 
   config = {
@@ -17,7 +25,7 @@
       settings = {
         user = lib.mkMerge [
           { useConfigOnly = true; }
-          (lib.mkIf config.custom.personal.enable {
+          (lib.mkIf config.custom.git.defaultUser.enable {
             name = "Amirsalar Safaei";
             email = "amirs.s.g.o@gmail.com";
             signingkey = config.custom.git.signingKey;

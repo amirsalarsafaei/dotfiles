@@ -117,7 +117,7 @@ Singleton {
         const inside = dir => home !== "" && (cwd === home + "/" + dir || cwd.startsWith(home + "/" + dir + "/"));
         if (realm === "work" || realm === "personal")
             return realm;
-        if (inside("divar"))
+        if (Sys.workDir !== "" && inside(Sys.workDir))
             return "work";
         if (inside("personal"))
             return "personal";

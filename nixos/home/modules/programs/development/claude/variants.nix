@@ -16,6 +16,7 @@
 let
   cfg = config.custom.claudeCode;
   codexEnabled = cfg.enable && cfg.enableCodex;
+  hardening = import ../../../../../lib/systemd.nix { inherit lib; };
   inherit (launch) mkBoolFlagParser mkValueFlagParser;
 
   variantConfigDir = name: "${config.home.homeDirectory}/.config/${name}";
@@ -24,7 +25,7 @@ let
   };
 
   workEffortLevel = "xhigh";
-  orcaModel = "openai/orca/orcacyber-flash-1.0";
+  orcaModel = cfg.orcaModel;
   localAnthropicBaseUrl = "http://127.0.0.1:18081";
   localProxyKey = "sk-local";
   localModel = "qwen4-35b-a3b";
@@ -67,77 +68,74 @@ let
     config.custom.obsidian.vaultRel or "Documents/amirsalar-vault"
   }";
 
-  devarMarketplace = lib.optionalAttrs (cfg.enableDevar && cfg.devarDir != "") {
-    divar = {
+  localPluginActive =
+    cfg.localPlugin.enable
+    && cfg.localPlugin.marketplaceName != ""
+    && cfg.localPlugin.pluginId != ""
+    && cfg.localPlugin.dir != "";
+
+  localPluginMarketplace = lib.optionalAttrs localPluginActive {
+    ${cfg.localPlugin.marketplaceName} = {
       source = {
         source = "directory";
-        path = cfg.devarDir;
+        path = cfg.localPlugin.dir;
       };
     };
   };
 
-  devarPlugin = lib.optionalAttrs cfg.enableDevar {
-    "devar@divar" = true;
+  localPluginEnabled = lib.optionalAttrs localPluginActive {
+    ${cfg.localPlugin.pluginId} = true;
   };
 
-  devarPermissions = lib.optionalAttrs cfg.enableDevar {
-    allow = [
-      "Bash(devar:*)"
-      "Bash(devar-lab:*)"
-      "mcp__plugin_devar_devar"
-    ]
-    ++ lib.optional (cfg.devarDir != "") "Read(/${cfg.devarDir}/skills/**)"
-    ++ lib.optional (cfg.devarCacheDir != "") "Read(/${cfg.devarCacheDir}/**)";
+  localPluginPermissions = lib.optionalAttrs localPluginActive {
+    allow =
+      cfg.localPlugin.allowPermissions
+      ++ lib.optional (cfg.localPlugin.dir != "") "Read(/${cfg.localPlugin.dir}/skills/**)"
+      ++ lib.optional (cfg.localPlugin.cacheDir != "") "Read(/${cfg.localPlugin.cacheDir}/**)";
   };
 
-  devarSecurityFlag = {
-    flag = "--security";
-    desc = "enable the devar security lab (sec and cve tools, seclab skill, devar sec) for this launch";
+  localPluginHasSecurityGate =
+    localPluginActive && cfg.localPlugin.securityFlag != "" && cfg.localPlugin.securityDenyTools != [ ];
+
+  localPluginSecurityFlag = {
+    flag = cfg.localPlugin.securityFlag;
+    desc = cfg.localPlugin.securityDesc;
   };
 
-  devarSecurityDeny = [
-    "mcp__plugin_devar_devar__sec_*"
-    "mcp__plugin_devar_devar__cve_*"
-    "Skill(devar:seclab)"
-    "Bash(devar sec:*)"
-    "Bash(devar-lab sec:*)"
-  ];
-
-  flagPlugins = [
-    {
-      flag = "--no-devar";
-      plugin = "devar@divar";
+  flagPlugins =
+    lib.optional (localPluginActive && cfg.localPlugin.disableFlag != "") {
+      flag = cfg.localPlugin.disableFlag;
+      plugin = cfg.localPlugin.pluginId;
       enable = false;
-      desc = "disable the devar plugin for this launch";
+      desc = cfg.localPlugin.disableDesc;
     }
-  ]
-  ++ cfg.pluginEnvironmentFlags
-  ++ lib.optional (cfg.enable && cfg.enableCaveman) {
-    flag = "--caveman";
-    plugin = "caveman@caveman";
-    enable = true;
-    desc = "enable caveman for this launch (--caveman=LEVEL also sets its level)";
-    marketplace = cavemanMarketplace;
-    env = {
-      CLAUDE_CAVEMAN = "1";
+    ++ cfg.pluginEnvironmentFlags
+    ++ lib.optional (cfg.enable && cfg.enableCaveman) {
+      flag = "--caveman";
+      plugin = "caveman@caveman";
+      enable = true;
+      desc = "enable caveman for this launch (--caveman=LEVEL also sets its level)";
+      marketplace = cavemanMarketplace;
+      env = {
+        CLAUDE_CAVEMAN = "1";
+      };
+      levelEnv = "CAVEMAN_DEFAULT_MODE";
+      levels = cavemanLevels;
+    }
+    ++ lib.optional cfg.planner.enable {
+      flag = "--planner";
+      plugin = "claude-obsidian@agricidaniel-claude-obsidian";
+      enable = true;
+      desc = "enable the Obsidian vault plugin, own-calendar MCP and planner connectors for this launch";
+      marketplace = obsidianMarketplace;
+      env = {
+        CLAUDE_OBSIDIAN_VAULT = obsidianVaultPath;
+      };
+      inherit (cfg.planner) mcpConfigs;
+      gatedTools = map (
+        n: "mcp__claude_ai_${lib.replaceStrings [ " " ] [ "_" ] n}"
+      ) cfg.planner.connectors;
     };
-    levelEnv = "CAVEMAN_DEFAULT_MODE";
-    levels = cavemanLevels;
-  }
-  ++ lib.optional cfg.planner.enable {
-    flag = "--planner";
-    plugin = "claude-obsidian@agricidaniel-claude-obsidian";
-    enable = true;
-    desc = "enable the Obsidian vault plugin, own-calendar MCP and planner connectors for this launch";
-    marketplace = obsidianMarketplace;
-    env = {
-      CLAUDE_OBSIDIAN_VAULT = obsidianVaultPath;
-    };
-    inherit (cfg.planner) mcpConfigs;
-    gatedTools = map (
-      n: "mcp__claude_ai_${lib.replaceStrings [ " " ] [ "_" ] n}"
-    ) cfg.planner.connectors;
-  };
 
   gatedFlagPlugins = lib.filter (p: (p.gatedTools or [ ]) != [ ]) flagPlugins;
 
@@ -158,6 +156,14 @@ let
           "max"
         ];
       }
+      {
+        flag = "--nixos";
+        desc = "attach mcp-nixos (nixpkgs/NixOS/Home Manager/nix-darwin search)";
+      }
+      {
+        flag = "--github-mcp";
+        desc = "attach read-only GitHub MCP via gh auth token";
+      }
     ]
     ++ map (browser: { inherit (browser) flag desc; }) mcp.browserMcps
     ++ lib.optionals cfg.sandbox.enable [
@@ -175,7 +181,7 @@ let
       }
     ]
     ++ flagPlugins
-    ++ lib.optional (cfg.enable && cfg.enableDevar) devarSecurityFlag
+    ++ lib.optional (cfg.enable && localPluginHasSecurityGate) localPluginSecurityFlag
   );
 
   sandboxParserText = lib.optionalString cfg.sandbox.enable (
@@ -212,12 +218,15 @@ let
       resultVar = "_claude_effort";
     }}
     if [ -n "$_claude_effort" ]; then
-      if [ "''${CLAUDE_VARIANT_NAME:-}" = glm-claude ]; then
-        unset CLAUDE_CODE_EFFORT_LEVEL
-        set -- --effort "$_claude_effort" "$@"
-      else
-        export CLAUDE_CODE_EFFORT_LEVEL="$_claude_effort"
-      fi
+      case "''${CLAUDE_VARIANT_NAME:-}" in
+        glm-claude | gemini-claude)
+          unset CLAUDE_CODE_EFFORT_LEVEL
+          set -- --effort "$_claude_effort" "$@"
+          ;;
+        *)
+          export CLAUDE_CODE_EFFORT_LEVEL="$_claude_effort"
+          ;;
+      esac
     fi
     unset _claude_effort
   '';
@@ -365,9 +374,9 @@ let
         + lib.optionalString (p ? levelEnv) (levelArm p)
       ) flagPlugins;
     in
-    lib.optionalString cfg.enableDevar (mkBoolFlagParser {
-      inherit (devarSecurityFlag) flag;
-      resultVar = "_claude_devar_security";
+    lib.optionalString localPluginHasSecurityGate (mkBoolFlagParser {
+      inherit (localPluginSecurityFlag) flag;
+      resultVar = "_claude_local_plugin_security";
     })
     + ''
       _claude_plugin_flags=()
@@ -426,14 +435,14 @@ let
     unset _claude_plugin_flags _claude_plugin_marketplaces _claude_plugin_env _claude_plugin_mcp _claude_pc
     unset _claude_plugin_ungated
   ''
-  + lib.optionalString cfg.enableDevar ''
-    if [ "$_claude_devar_security" -eq 0 ]; then
-      _claude_extra_args+=(${lib.escapeShellArg "--disallowedTools=${lib.concatStringsSep "," devarSecurityDeny}"})
+  + lib.optionalString localPluginHasSecurityGate ''
+    if [ "$_claude_local_plugin_security" -eq 0 ]; then
+      _claude_extra_args+=(${lib.escapeShellArg "--disallowedTools=${lib.concatStringsSep "," cfg.localPlugin.securityDenyTools}"})
       _claude_extra_args+=(--append-system-prompt "$(< ${obsidianContextPath})")
     fi
-    unset _claude_devar_security
+    unset _claude_local_plugin_security
   ''
-  + lib.optionalString (!cfg.enableDevar) ''
+  + lib.optionalString (!localPluginHasSecurityGate) ''
     _claude_extra_args+=(--append-system-prompt "$(< ${obsidianContextPath})")
   '';
 
@@ -476,8 +485,8 @@ let
 
   mkTail =
     {
-      nixos ? false,
-      github ? false,
+      nixos ? true,
+      github ? true,
       search ? false,
       workMcp ? false,
       fixedMcp ? null,
@@ -522,16 +531,16 @@ let
 
   workWrapperTail = mkTail { };
 
-  workPathGuardText = lib.optionalString (cfg.workPathGuardPattern != "") ''
+  workPathGuardText = lib.optionalString (cfg.pathGuard.pattern != "") ''
     case "$PWD" in
-      ${cfg.workPathGuardPattern})
+      ${cfg.pathGuard.pattern})
         ${
-          if cfg.workPathGuardExclude != "" then
+          if cfg.pathGuard.exclude != "" then
             ''
               case "$PWD" in
-                ${cfg.workPathGuardExclude}) ;;
+                ${cfg.pathGuard.exclude}) ;;
                 *)
-                  printf 'personal-claude: cwd looks like a work path (%s). Launch anyway? [y/N] ' "$PWD" >&2
+                  printf 'personal-claude: cwd looks like a guarded path (%s). Launch anyway? [y/N] ' "$PWD" >&2
                   read -r _claude_work_confirm </dev/tty || _claude_work_confirm=""
                   case "$_claude_work_confirm" in
                     y | Y | yes | YES) ;;
@@ -546,7 +555,7 @@ let
             ''
           else
             ''
-              printf 'personal-claude: cwd looks like a work path (%s). Launch anyway? [y/N] ' "$PWD" >&2
+              printf 'personal-claude: cwd looks like a guarded path (%s). Launch anyway? [y/N] ' "$PWD" >&2
               read -r _claude_work_confirm </dev/tty || _claude_work_confirm=""
               case "$_claude_work_confirm" in
                 y | Y | yes | YES) ;;
@@ -582,6 +591,12 @@ let
     stateDirName = "gemini-claude-proxy";
     stateHome = config.xdg.stateHome;
     ipGuard = hooks.claudeIpGuard;
+    enableManagement = true;
+    extraServiceConfig = {
+      RuntimeDirectory = "gemini-claude-usage";
+      RuntimeDirectoryMode = "0700";
+      RuntimeDirectoryPreserve = "yes";
+    };
     settings = {
       config-version = 8;
       server = {
@@ -591,14 +606,239 @@ let
       };
       oauth = {
         auth-dir = "${config.xdg.stateHome}/gemini-claude-proxy/auth";
-        providers.antigravity.sensitive-words = [
-          "Claude Code"
-          "Anthropic"
-          "Claude Agent SDK"
+        providers.antigravity = {
+          sensitive-words-replace = {
+            "Claude Code" = "the assistant";
+            "Anthropic" = "the vendor";
+            "Claude Agent SDK" = "the agent SDK";
+          };
+          sensitive-patterns-replace = [
+            {
+              pattern = "(?m)^x-anthropic-billing-header:[^\\n]*\\n?";
+              replacement = "";
+            }
+            {
+              pattern = "(?m)^IMPORTANT: Assist with authorized security testing[^\\n]*\\n?";
+              replacement = "";
+            }
+            {
+              pattern = "(?m)^\\s*-\\s+Text inside <pasted_content> tags[^\\n]*\\n?";
+              replacement = "";
+            }
+          ];
+        };
+      };
+      management = {
+        allow-remote = false;
+        disable-control-panel = true;
+      };
+      multimedia.disable-image-generation = "passthrough";
+    };
+  };
+
+  geminiQuota = pkgs.writeShellApplication {
+    name = "gemini-claude-refresh-usage";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.jq
+    ];
+    text = ''
+      umask 077
+      cd "$XDG_RUNTIME_DIR/gemini-claude-usage"
+      rm -f request
+      tmp_line=$(mktemp .usage.XXXXXXXX)
+      tmp_detail=$(mktemp .detail.XXXXXXXX)
+      tmp_raw=$(mktemp .raw.XXXXXXXX)
+      trap 'rm -f "$tmp_line" "$tmp_detail" "$tmp_raw"' EXIT
+
+      fetch_raw() {
+        [[ -s ${lib.escapeShellArg geminiGateway.managementKeyPath} ]] || return 1
+        local mgmt_key auth_files auth_index payload
+        mgmt_key=$(< ${lib.escapeShellArg geminiGateway.managementKeyPath})
+        auth_files=$(printf 'Authorization: Bearer %s\n' "$mgmt_key" |
+          curl -qfsS --noproxy '*' --max-time 5 --header @- \
+            ${lib.escapeShellArg "${geminiGateway.url}/v0/management/auth-files"}) || return 1
+        auth_index=$(jq -er '
+          (if type == "array" then . else (.files // .credentials // []) end)
+          | map(select((.disabled // false) != true))
+          | (map(select((.provider // .type // "") | test("antigravity"; "i"))) + .)
+          | .[0]
+          | (.auth_index // .authIndex // .id // empty)
+          | select(type == "string" and length > 0)
+        ' <<< "$auth_files") || return 1
+        payload=$(jq -cn --arg idx "$auth_index" '{ auth_index: $idx }')
+        printf 'Authorization: Bearer %s\n' "$mgmt_key" |
+          curl -qfsS --noproxy '*' --max-time 10 --header @- \
+            -H 'Content-Type: application/json' -d "$payload" \
+            ${lib.escapeShellArg "${geminiGateway.url}/v0/management/quota/fetch"}
+      }
+
+      if raw=$(fetch_raw); then
+        printf '%s\n' "$raw" > "$tmp_raw"
+        mv -fT "$tmp_raw" raw.json
+        tmp_raw=$(mktemp .raw.XXXXXXXX)
+
+        if ! jq -er '
+          def short_group:
+            if test("gemini.*pro|gemini.*neon|gemini.*carbon"; "i") then "GemPro"
+            elif test("gemini.*flash|gemini.*hydrogen"; "i") then "GemFlash"
+            elif test("gemini"; "i") then "Gem"
+            elif test("claude"; "i") then "Claude"
+            else . end;
+          def short_win:
+            if test("5h|five"; "i") then "5h"
+            elif test("7d|week"; "i") then "7d"
+            elif test("day|24h|daily"; "i") then "1d"
+            else . end;
+          def fmt_reset:
+            if type == "number" then strflocaltime("%a %H:%M")
+            elif type == "string" and length > 0 then
+              (sub("\\.[0-9]+Z$"; "Z") | try (fromdateiso8601 | strflocaltime("%a %H:%M")) catch .)
+            else "" end;
+          def used_pct:
+            if (.used_percent // .usedPercent) | type == "number" then ((.used_percent // .usedPercent) | round)
+            elif (.remaining_fraction // .remainingFraction) | type == "number" then (((1 - (.remaining_fraction // .remainingFraction)) * 100) | round)
+            elif (.remaining_percent // .remainingPercent) | type == "number" then ((100 - (.remaining_percent // .remainingPercent)) | round)
+            elif ((.reset_time // .resetTime // "") | tostring | length) > 0 then 100
+            else null end;
+          (.quota // .data // .) as $root
+          | ($root.groups // []) as $groups
+          | if ($groups | length) > 0 then
+              [ $groups[]
+                | ((.display_name // .displayName // .label // .name // "") | short_group) as $g
+                | [ (.buckets // [])[]
+                    | used_pct as $u
+                    | select($u != null)
+                    | ((.window // .display_name // .displayName // .label // "") | short_win) as $w
+                    | ((.reset_time // .resetTime // "") | fmt_reset) as $r
+                    | (if ($w | length) > 0 then "\($w) " else "" end)
+                      + "\($u)%"
+                      + (if ($r | length) > 0 and ($w == "5h" or $w == "") then " (\($r))" else "" end)
+                  ]
+                | select(length > 0)
+                | (if ($g | length) > 0 then "\($g): " else "" end) + join(" ")
+              ] | select(length > 0) | join(" | ")
+            elif (($root.summary // []) | length) > 0 then
+              [ $root.summary[]
+                | select((.label // .name // "") != "" and (.value // "") != "")
+                | "\(.label // .name) \(.value)"
+              ] | select(length > 0) | join(" | ")
+            else empty end
+        ' <<< "$raw" > "$tmp_line"; then
+          printf '%s\n' 'Antigravity quota unavailable' > "$tmp_line"
+        fi
+
+        if ! jq -er '
+          def fmt_reset:
+            if type == "number" then strflocaltime("%a %H:%M")
+            elif type == "string" and length > 0 then
+              (sub("\\.[0-9]+Z$"; "Z") | try (fromdateiso8601 | strflocaltime("%a %H:%M")) catch .)
+            else "" end;
+          def used_pct:
+            if (.used_percent // .usedPercent) | type == "number" then ((.used_percent // .usedPercent) | round)
+            elif (.remaining_fraction // .remainingFraction) | type == "number" then (((1 - (.remaining_fraction // .remainingFraction)) * 100) | round)
+            elif (.remaining_percent // .remainingPercent) | type == "number" then ((100 - (.remaining_percent // .remainingPercent)) | round)
+            elif ((.reset_time // .resetTime // "") | tostring | length) > 0 then 100
+            else null end;
+          (.quota // .data // .) as $root
+          | [
+              (if ($root.subscription | type) == "object" then
+                ($root.subscription.tier // $root.subscription.plan // $root.subscription.displayName // $root.subscription.display_name // empty)
+                | select(length > 0) | "Plan: \(.)"
+               else empty end),
+              (($root.groups // [])[]
+                | (.display_name // .displayName // .label // .name // "Quota") as $g
+                | (.buckets // []) as $b
+                | select(($b | length) > 0)
+                | "\($g):",
+                  ($b[]
+                    | used_pct as $u
+                    | select($u != null)
+                    | (.window // .display_name // .displayName // .label // "window") as $w
+                    | ((.reset_time // .resetTime // "") | fmt_reset) as $r
+                    | "  \($w): \($u)% used (\(100 - $u)% left)" + (if ($r | length) > 0 then "  resets \($r)" else "" end)
+                  )),
+              (if (($root.groups // []) | length) == 0 then
+                (($root.summary // [])[]
+                  | select((.label // .name // "") != "" and (.value // "") != "")
+                  | "\(.label // .name): \(.value)")
+               else empty end)
+            ] | select(length > 0) | join("\n")
+        ' <<< "$raw" > "$tmp_detail"; then
+          cp "$tmp_line" "$tmp_detail"
+        fi
+      else
+        printf '%s\n' 'Antigravity quota unavailable' > "$tmp_line"
+        printf '%s\n' 'Antigravity quota unavailable. Check journalctl --user -u gemini-claude-proxy.service -n 20.' > "$tmp_detail"
+      fi
+
+      mv -fT "$tmp_line" usage
+      mv -fT "$tmp_detail" usage-detail
+    '';
+  };
+
+  geminiStatusLine = pkgs.writeShellApplication {
+    name = "gemini-claude-statusline";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+    ];
+    text = ''
+      input=$(cat)
+      base=$(jq 'del(.rate_limits) | .model.display_name = (.model.id // .model.display_name)' <<< "$input" |
+        CLAUDE_STATUSLINE_NO_CC_COST=1 ${lib.getExe hooks.claudeStatusLine})
+      tokens=$(jq -r '
+        .context_window.current_usage | objects
+        | (.cache_read_input_tokens // 0) as $cached
+        | ((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + $cached) as $total
+        | select($total > 0)
+        | "cached \($cached)/\($total) (\(100 * $cached / $total | floor)%) | out \(.output_tokens // 0)"
+      ' <<< "$input")
+      quota_dir="$XDG_RUNTIME_DIR/gemini-claude-usage"
+      stamp=$(stat -c %Y "$quota_dir/usage" 2>/dev/null || echo 0)
+      if (( $(date +%s) - stamp >= 120 )); then
+        touch "$quota_dir/request" 2>/dev/null || true
+      fi
+      if [[ -s "$quota_dir/usage" ]]; then
+        quota_text=$(cat "$quota_dir/usage" 2>/dev/null || echo 'Antigravity quota unavailable')
+      else
+        quota_text="Antigravity quota updating"
+      fi
+      printf '%s%s | %s\n' "$base" "''${tokens:+ | $tokens}" "$quota_text"
+    '';
+  };
+
+  geminiClaudeUnits = {
+    services = {
+      gemini-claude-proxy = lib.recursiveUpdate geminiGateway.service {
+        Unit.Wants = [ "gemini-claude-usage.path" ];
+      };
+      gemini-claude-usage = {
+        Unit.Description = "Read Antigravity subscription usage";
+        Service = lib.mkMerge [
+          hardening.user
+          {
+            Type = "oneshot";
+            ExecStart = lib.getExe geminiQuota;
+            RuntimeDirectory = "gemini-claude-usage";
+            RuntimeDirectoryMode = "0700";
+            RuntimeDirectoryPreserve = "yes";
+            BindReadOnlyPaths = [ "-${geminiGateway.managementKeyPath}" ];
+            RestrictAddressFamilies = [
+              "AF_INET"
+              "AF_INET6"
+            ];
+          }
         ];
       };
-      management.disable-control-panel = true;
-      multimedia.disable-image-generation = "passthrough";
+    };
+    paths.gemini-claude-usage = {
+      Unit = {
+        Description = "Refresh Antigravity quota on demand";
+        PartOf = [ "gemini-claude-proxy.service" ];
+      };
+      Path.PathExists = "%t/gemini-claude-usage/request";
     };
   };
 
@@ -615,12 +855,15 @@ let
       case "''${1:-}" in
         --help|-h)
           printf '%s\n' 'gemini-claude --login [--no-browser]   Sign in with the Google account that has AI Pro' \
+                         'gemini-claude --usage [--raw]          Show Antigravity quota and reset times' \
+                         'gemini-claude --models                 List models advertised by the Antigravity gateway' \
                          '--balanced   Gemini Neon main, Hydrogen helpers/subagents (default)' \
                          '--deep       Gemini Carbon main, Neon helpers/subagents' \
                          '--fast       Gemini Hydrogen for everything' \
                          '--opus       Opus main, Gemini Neon subagents and helpers (low quota)' \
                          '--sonnet     Sonnet main, Gemini Neon subagents and helpers (low quota)' \
                          '--mix        Alias for --opus' \
+                         '--effort LEVEL   Initial effort level (low, medium, high, xhigh, max; default: high)' \
                          'GEMINI_CLAUDE_MODEL   Pin an exact model advertised by the account' \
                          'GEMINI_CLAUDE_CONTEXT_WINDOW   Context window override in tokens (default: minimum advertised)' \
                          'Per-role overrides: GEMINI_CLAUDE_SONNET_MODEL, GEMINI_CLAUDE_SMALL_MODEL, GEMINI_CLAUDE_SUBAGENT_MODEL'
@@ -634,6 +877,31 @@ let
           ${lib.getExe geminiGateway.prepare}
           cd ${lib.escapeShellArg geminiGateway.stateDir}
           exec ${geminiGateway.proxyBin} -config ${lib.escapeShellArg geminiGateway.configPath} --antigravity-login "$@" ;;
+        --usage)
+          shift
+          ${lib.getExe hooks.claudeIpGuard}
+          ${config.systemd.user.systemctlPath} --user start gemini-claude-proxy.service
+          ${config.systemd.user.systemctlPath} --user start gemini-claude-usage.service
+          if [[ "''${1:-}" == --raw || "''${1:-}" == --json ]]; then
+            cat "$XDG_RUNTIME_DIR/gemini-claude-usage/raw.json"
+          elif [[ -s "$XDG_RUNTIME_DIR/gemini-claude-usage/usage-detail" ]]; then
+            cat "$XDG_RUNTIME_DIR/gemini-claude-usage/usage-detail"
+          else
+            cat "$XDG_RUNTIME_DIR/gemini-claude-usage/usage"
+          fi
+          exit ;;
+        --models)
+          ${lib.getExe hooks.claudeIpGuard}
+          if [[ ! -s ${lib.escapeShellArg "${geminiGateway.stateDir}/client-key"} ]]; then
+            ${lib.getExe geminiGateway.prepare}
+          fi
+          ${config.systemd.user.systemctlPath} --user start gemini-claude-proxy.service
+          key=$(< ${lib.escapeShellArg "${geminiGateway.stateDir}/client-key"})
+          printf 'Authorization: Bearer %s\n' "$key" |
+            curl -qfsS --noproxy '*' --header @- --retry-connrefused --retry 5 --retry-delay 1 \
+              --max-time 2 --retry-max-time 8 "${geminiGateway.url}/v1/models?client_version=${pkgs.claude-code.version}" |
+            jq -r '.models[] | "\(.slug)\tctx=\(.max_context_window // .context_window // "?")"'
+          exit ;;
       esac
       ${sessionMarkerText}
       ${lib.getExe hooks.claudeIpGuard}
@@ -663,10 +931,11 @@ let
         echo 'Sign in first with gemini-claude --login.' >&2
         exit 1
       fi
-      if [[ ! -s ${lib.escapeShellArg "${geminiGateway.stateDir}/client-key"} ]]; then
+      if [[ ! -s ${lib.escapeShellArg "${geminiGateway.stateDir}/client-key"} || ! -s ${lib.escapeShellArg geminiGateway.managementKeyPath} ]]; then
         ${lib.getExe geminiGateway.prepare}
       fi
       ${config.systemd.user.systemctlPath} --user start gemini-claude-proxy.service
+      touch "$XDG_RUNTIME_DIR/gemini-claude-usage/request" 2>/dev/null || true
       unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
       export ANTHROPIC_BASE_URL=${lib.escapeShellArg geminiGateway.url}
       ANTHROPIC_AUTH_TOKEN=$(< ${lib.escapeShellArg "${geminiGateway.stateDir}/client-key"})
@@ -752,14 +1021,7 @@ let
       small="''${GEMINI_CLAUDE_SMALL_MODEL:-$aux}"
       subagent="''${GEMINI_CLAUDE_SUBAGENT_MODEL:-$aux}"
 
-      caps_of() {
-        case "$1" in
-          *neon* | *hydrogen*) printf 'effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking' ;;
-          *) printf 'effort,thinking,adaptive_thinking,interleaved_thinking' ;;
-        esac
-      }
-      opus_caps=$(caps_of "$opus")
-      sonnet_caps=$(caps_of "$sonnet")
+      full_caps='effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking'
       context="''${GEMINI_CLAUDE_CONTEXT_WINDOW:-}"
       if [[ -z "$context" ]]; then
         context=$(jq -er --arg main "$main" --arg aux "$aux" --arg small "$small" --arg subagent "$subagent" --arg opus "$opus" --arg sonnet "$sonnet" '
@@ -773,22 +1035,27 @@ let
       fi
       export ANTHROPIC_MODEL="$main"
       export ANTHROPIC_DEFAULT_OPUS_MODEL="$opus"
-      export ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES="$opus_caps"
+      export ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES="$full_caps"
       export ANTHROPIC_DEFAULT_SONNET_MODEL="$sonnet"
-      export ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES="$sonnet_caps"
+      export ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES="$full_caps"
       export ANTHROPIC_DEFAULT_FABLE_MODEL="$main"
+      export ANTHROPIC_DEFAULT_FABLE_MODEL_SUPPORTED_CAPABILITIES="$full_caps"
       export ANTHROPIC_DEFAULT_HAIKU_MODEL="$small"
+      export ANTHROPIC_DEFAULT_HAIKU_MODEL_SUPPORTED_CAPABILITIES="$full_caps"
+      export ANTHROPIC_CUSTOM_MODEL_OPTION="$main"
+      export ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES="$full_caps"
       export ANTHROPIC_SMALL_FAST_MODEL="$small"
       export CLAUDE_CODE_SUBAGENT_MODEL="$subagent"
       export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
+      export CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL="$subagent"
+      export CLAUDE_CODE_EFFORT_DEFAULT="high"
+      export CLAUDE_CODE_SUBAGENT_EFFORT="$CLAUDE_CODE_EFFORT_DEFAULT"
+      export CLAUDE_CODE_FORK_SUBAGENT=0
       export CLAUDE_CODE_AUTO_MODE_SERVER=0 CLAUDE_CODE_AUTO_MODE_MODEL="$small"
       export CLAUDE_CODE_MAX_CONTEXT_TOKENS="$context"
       export CLAUDE_CODE_AUTO_COMPACT_WINDOW="$context"
       export CLAUDE_VARIANT_NAME=gemini-claude
-      ${mkTail {
-        nixos = true;
-        github = true;
-      }}
+      ${mkTail { }}
     '';
   };
 
@@ -930,8 +1197,6 @@ let
       export CLAUDE_CODE_MAX_CONTEXT_TOKENS="1048576"
     '';
     tail = mkTail {
-      nixos = true;
-      github = true;
       search = true;
     };
   };
@@ -948,8 +1213,6 @@ let
       export TZDIR="${pkgs.tzdata}/share/zoneinfo"
     '';
     tail = mkTail {
-      nixos = true;
-      github = true;
       workMcp = cfg.workMcpUrl != "";
     };
   };
@@ -1010,19 +1273,19 @@ let
         "WebFetch"
       ]
       ++ cfg.workExtraAllowPermissions
-      ++ (devarPermissions.allow or [ ]);
+      ++ (localPluginPermissions.allow or [ ]);
       deny = [
         "Bash(kubectl:*)"
         "Bash(k *)"
       ];
       defaultMode = "auto";
     };
-    extraKnownMarketplaces = devarMarketplace // astGrepMarketplace;
-    enabledPlugins = { } // devarPlugin // astGrepPlugin;
+    extraKnownMarketplaces = localPluginMarketplace // astGrepMarketplace;
+    enabledPlugins = { } // localPluginEnabled // astGrepPlugin;
     theme = "dark";
     outputStyle = "concise";
     skipAutoPermissionPrompt = true;
-    hooks = hooks.claudeIpGuardHooks // hooks.devarSkillUsageHooks;
+    hooks = hooks.claudeIpGuardHooks // hooks.localPluginSkillUsageHooks;
   };
 
   mkSettings =
@@ -1100,7 +1363,9 @@ let
     }:
     lib.concatStringsSep "\n" (
       [ cfg.context.base ]
-      ++ lib.optional (config.custom.work.enable && !isPersonal) cfg.context.workSplit
+      ++ lib.optional (
+        config.custom.work.enable && !isPersonal && cfg.context.workSplit != ""
+      ) cfg.context.workSplit
       ++ lib.optional (!pushAllowed) cfg.context.noPush
       ++ lib.optional isLocal cfg.context.local
       ++ lib.optional delegates cfg.context.delegation
@@ -1144,7 +1409,7 @@ let
       extraPackages = [ usage.glmUsage ];
       baseSettings = workSettings // {
         env.ENABLE_TOOL_SEARCH = "false";
-        hooks = hooks.devarSkillUsageHooks;
+        hooks = hooks.localPluginSkillUsageHooks;
         statusLine = {
           type = "command";
           command = lib.getExe usage.glmStatusLine;
@@ -1168,9 +1433,9 @@ let
       baseSettings = {
         theme = "dark";
         env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
-        extraKnownMarketplaces = devarMarketplace // astGrepMarketplace;
-        enabledPlugins = devarPlugin // astGrepPlugin;
-        permissions = devarPermissions;
+        extraKnownMarketplaces = localPluginMarketplace // astGrepMarketplace;
+        enabledPlugins = localPluginEnabled // astGrepPlugin;
+        permissions = localPluginPermissions;
         statusLine = {
           type = "command";
           command = lib.getExe usage.deepseekStatusLine;
@@ -1195,9 +1460,9 @@ let
         theme = "dark";
         availableModels = [ orcaModel ];
         env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
-        extraKnownMarketplaces = devarMarketplace // astGrepMarketplace;
-        enabledPlugins = devarPlugin // astGrepPlugin;
-        permissions = devarPermissions;
+        extraKnownMarketplaces = localPluginMarketplace // astGrepMarketplace;
+        enabledPlugins = localPluginEnabled // astGrepPlugin;
+        permissions = localPluginPermissions;
       };
     }
     {
@@ -1217,9 +1482,9 @@ let
       baseSettings = {
         theme = "dark";
         env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
-        extraKnownMarketplaces = devarMarketplace // astGrepMarketplace;
-        enabledPlugins = devarPlugin // astGrepPlugin;
-        permissions = devarPermissions;
+        extraKnownMarketplaces = localPluginMarketplace // astGrepMarketplace;
+        enabledPlugins = localPluginEnabled // astGrepPlugin;
+        permissions = localPluginPermissions;
         statusLine = {
           type = "command";
           command = lib.getExe usage.kimiStatusLine;
@@ -1297,7 +1562,7 @@ let
       pushAllowed = false;
       delegates = true;
       shareGroup = "personal";
-      mcpCompletion = true;
+      mcpCompletion = false;
       extraPackages = [ ];
       baseSettings = {
         theme = "dark";
@@ -1305,6 +1570,10 @@ let
         extraKnownMarketplaces = astGrepMarketplace;
         enabledPlugins = astGrepPlugin;
         hooks = hooks.claudeIpGuardHooks;
+        statusLine = {
+          type = "command";
+          command = lib.getExe geminiStatusLine;
+        };
       };
     }
     {
@@ -1319,14 +1588,14 @@ let
       isPersonal = true;
       pushAllowed = true;
       shareGroup = "personal";
-      mcpCompletion = true;
+      mcpCompletion = cfg.workMcpUrl != "";
       extraPackages = [ ];
       baseSettings = {
         theme = "dark";
-        extraKnownMarketplaces = devarMarketplace // astGrepMarketplace;
-        enabledPlugins = devarPlugin // astGrepPlugin;
-        permissions = devarPermissions;
-        hooks = hooks.claudeIpGuardHooks // hooks.devarSkillUsageHooks;
+        extraKnownMarketplaces = localPluginMarketplace // astGrepMarketplace;
+        enabledPlugins = localPluginEnabled // astGrepPlugin;
+        permissions = localPluginPermissions;
+        hooks = hooks.claudeIpGuardHooks // hooks.localPluginSkillUsageHooks;
       };
     }
     {
@@ -1492,7 +1761,9 @@ let
       unset _cc_shared _cc_v
     '';
 
-  commonCompVariants = map (v: v.name) (lib.filter (v: !v.mcpCompletion) enabledVariants);
+  commonCompVariants = map (v: v.name) (
+    lib.filter (v: !v.mcpCompletion && v.name != "gemini-claude") enabledVariants
+  );
   mcpCompVariants = map (v: v.name) (lib.filter (v: v.mcpCompletion) enabledVariants) ++ [ "claude" ];
 in
 {
@@ -1502,6 +1773,7 @@ in
     enabledVariants
     codexClaude
     geminiGateway
+    geminiClaudeUnits
     claudePicker
     claudeZellijResurrect
     variantConfigDir

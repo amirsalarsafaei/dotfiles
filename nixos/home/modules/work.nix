@@ -13,6 +13,12 @@
       default = "work-net";
       description = "Directory under $XDG_RUNTIME_DIR where work-net-status publishes status.json.";
     };
+
+    workspaceDir = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Directory name under $HOME holding work projects.";
+    };
   };
 
   config = lib.mkIf config.custom.work.enable {

@@ -25,7 +25,9 @@ let
   };
 in
 {
-  config = lib.mkIf config.custom.personal.enable {
+  options.custom.vpsBackup.enable = lib.mkEnableOption "daily VPS PostgreSQL database backup timer";
+
+  config = lib.mkIf config.custom.vpsBackup.enable {
     systemd.user.services."vps-dbbackup" = {
       Unit.Description = "Backup the VPS Postgres Database to local system";
       Service = {

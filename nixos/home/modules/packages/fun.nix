@@ -5,7 +5,13 @@
   ...
 }:
 {
-  home.packages = lib.optionals config.custom.personal.enable [
+  options.custom.packages.fun.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = "Install terminal novelty and toy packages.";
+  };
+
+  config.home.packages = lib.optionals config.custom.packages.fun.enable [
     pkgs.fortune
     pkgs.cowsay
     pkgs.ponysay

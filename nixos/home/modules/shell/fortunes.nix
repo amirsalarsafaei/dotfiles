@@ -12,11 +12,15 @@ let
   '';
 in
 {
-  _module.args.funFortunes = funFortunes;
+  options.custom.fortunes.enable = lib.mkEnableOption "custom fortune database and gavgo command";
 
-  programs.zsh.siteFunctions.gavgo =
-    lib.mkIf (config.custom.personal.enable && config.programs.zsh.enable)
-      ''
-        ${lib.getExe pkgs.fortune} ${funFortunes} | ${lib.getExe pkgs.cowsay} | ${lib.getExe pkgs.lolcat}
-      '';
+  config = {
+    _module.args.funFortunes = funFortunes;
+
+    programs.zsh.siteFunctions.gavgo =
+      lib.mkIf (config.custom.fortunes.enable && config.programs.zsh.enable)
+        ''
+          ${lib.getExe pkgs.fortune} ${funFortunes} | ${lib.getExe pkgs.cowsay} | ${lib.getExe pkgs.lolcat}
+        '';
+  };
 }

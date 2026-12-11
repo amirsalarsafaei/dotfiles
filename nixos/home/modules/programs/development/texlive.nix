@@ -1,6 +1,6 @@
-{ config, ... }:
+{ lib, ... }:
 {
-  programs.texlive.enable = config.custom.personal.enable;
+  programs.texlive.enable = lib.mkDefault true;
   programs.texlive.extraPackages = tpkgs: {
     inherit (tpkgs)
       pbox

@@ -1,7 +1,5 @@
 {
-  config,
   pkgs,
-  lib,
   ...
 }:
 {
@@ -55,9 +53,6 @@
 
     pkgs.dockerfile-language-server
     pkgs.docker-compose-language-service
-  ]
-  ++ lib.optional config.custom.work.enable pkgs.docker-sbx
-  ++ [
     pkgs.prettier
     pkgs.shellcheck
     pkgs.shfmt

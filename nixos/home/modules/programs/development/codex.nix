@@ -18,7 +18,9 @@ let
   };
 in
 {
-  config = lib.mkIf (!config.custom.work.enable) {
+  options.custom.codex.enable = lib.mkEnableOption "Codex CLI wrapper";
+
+  config = lib.mkIf config.custom.codex.enable {
     home = {
       packages = [
         personalCodex

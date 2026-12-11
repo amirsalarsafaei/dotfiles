@@ -37,7 +37,7 @@ Use `hunt-claude --orchestrator orca` for an Orca main session with DeepSeek
 subagents; this uses the `orca-claude` and `deepseek-claude` keys. Interactive
 launches show the Orca model selector. Both interactive and print mode (`-p`)
 use DeepSeek subagents with native agent teams disabled. Pass
-`--orca-model openai/orca/orcacyber-flash-1.0` to select a model directly, or set
+`--orca-model <model-id>` to select a model directly, or set
 `HUNT_ORCHESTRATOR=orca` to make Orca your default hunt orchestrator.
 `hunt-deepseek` needs only `deepseek-claude`. OAuth variants use their normal login.
 

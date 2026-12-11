@@ -45,13 +45,40 @@ in
         ../private/work/network.nix
       ];
 
+      programs.texlive.enable = false;
+      services.spotifyd.enable = false;
+
       custom = {
+        antigravity.enable = false;
+        atuin.autoSync = false;
+        ciscoJabber.enable = true;
+        codex.enable = false;
+        fortunes.enable = false;
+        git.defaultUser.enable = false;
+        sops.sshConfig.enable = false;
+        tmux.tmuxinator.enable = false;
+        vpsBackup.enable = false;
+        packages = {
+          creative.enable = false;
+          desktopExtras.enable = false;
+          embedded.enable = false;
+          fun.enable = false;
+          games.enable = false;
+          media.enable = false;
+        };
         claudeCode = {
+          enablePersonal = false;
           enablePersonalDeepseek = true;
+          enableWork = true;
+          enableGlm = true;
+          enableDeepseek = true;
+          enableKimi = true;
+          enableOrca = true;
+          enableCodex = true;
+          localPlugin.enable = true;
           planner.enable = true;
           sandbox.enable = true;
         };
-        personal.enable = false;
         work.enable = true;
         ntfy = {
           enable = true;

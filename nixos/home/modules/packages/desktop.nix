@@ -5,7 +5,13 @@
   ...
 }:
 {
-  home.packages = [
+  options.custom.packages.desktopExtras.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = "Install optional desktop communication, publishing, and sync apps.";
+  };
+
+  config.home.packages = [
     pkgs.vlc
     pkgs.chromium
     pkgs.tigervnc
@@ -16,7 +22,7 @@
     pkgs.mattermost-desktop
     pkgs.libreoffice
   ]
-  ++ lib.optionals config.custom.personal.enable [
+  ++ lib.optionals config.custom.packages.desktopExtras.enable [
     pkgs.texstudio
     pkgs.xournalpp
     pkgs.masterpdfeditor

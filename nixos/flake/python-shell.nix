@@ -1,9 +1,10 @@
 {
   pkgs,
-  dataScience ? false,
+  name ? "python",
+  extraPackages ? (_: [ ]),
 }:
 let
-  python = import ../pkgs/python-environment.nix { inherit pkgs dataScience; };
+  python = import ../pkgs/python-environment.nix { inherit pkgs extraPackages; };
   nativeLibraries = with pkgs; [
     stdenv.cc.cc.lib
     zlib
@@ -12,7 +13,7 @@ let
   ];
 in
 pkgs.mkShell {
-  name = if dataScience then "python-data" else "python";
+  inherit name;
   packages = [
     python
     pkgs.uv

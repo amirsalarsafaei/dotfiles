@@ -732,25 +732,45 @@ let
           ;;
       esac
 
-      case "$PWD" in
-        *divar*)
-          case "$PWD" in
-            *devar*) ;;
-            *)
-              printf 'agy: cwd looks like a divar path (%s). Launch anyway? [y/N] ' "$PWD" >&2
-              read -r _agy_divar_confirm </dev/tty || _agy_divar_confirm=""
-              case "$_agy_divar_confirm" in
-                y | Y | yes | YES) ;;
-                *)
-                  printf 'agy: aborted.\n' >&2
-                  exit 1
-                  ;;
-              esac
-              unset _agy_divar_confirm
-              ;;
-          esac
-          ;;
-      esac
+      ${lib.optionalString (claudeCfg.pathGuard.pattern != "") ''
+        case "$PWD" in
+          ${claudeCfg.pathGuard.pattern})
+            ${
+              if claudeCfg.pathGuard.exclude != "" then
+                ''
+                  case "$PWD" in
+                    ${claudeCfg.pathGuard.exclude}) ;;
+                    *)
+                      printf 'agy: cwd looks like a guarded path (%s). Launch anyway? [y/N] ' "$PWD" >&2
+                      read -r _agy_path_confirm </dev/tty || _agy_path_confirm=""
+                      case "$_agy_path_confirm" in
+                        y | Y | yes | YES) ;;
+                        *)
+                          printf 'agy: aborted.\n' >&2
+                          exit 1
+                          ;;
+                      esac
+                      unset _agy_path_confirm
+                      ;;
+                  esac
+                ''
+              else
+                ''
+                  printf 'agy: cwd looks like a guarded path (%s). Launch anyway? [y/N] ' "$PWD" >&2
+                  read -r _agy_path_confirm </dev/tty || _agy_path_confirm=""
+                  case "$_agy_path_confirm" in
+                    y | Y | yes | YES) ;;
+                    *)
+                      printf 'agy: aborted.\n' >&2
+                      exit 1
+                      ;;
+                  esac
+                  unset _agy_path_confirm
+                ''
+            }
+            ;;
+        esac
+      ''}
 
       sandbox_off=0
       sandbox_net=0
@@ -1000,7 +1020,9 @@ in
 {
   imports = [ ../../systemd/dbus-proxy.nix ];
 
-  config = lib.mkIf (!config.custom.work.enable) {
+  options.custom.antigravity.enable = lib.mkEnableOption "Antigravity CLI wrapper and sandbox";
+
+  config = lib.mkIf config.custom.antigravity.enable {
     home = {
       packages = [
         agyWrapper

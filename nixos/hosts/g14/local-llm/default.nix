@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   ...
@@ -27,6 +28,7 @@ let
 
   servicesConfig = import ./services.nix {
     inherit
+      config
       lib
       pkgs
       spec

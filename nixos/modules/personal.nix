@@ -2,9 +2,16 @@
   config,
   lib,
   pkgs,
+  secrets,
   ...
 }:
 lib.mkIf (!config.custom.host.isWork) {
+  environment.variables = {
+    GOOGLE_DEFAULT_CLIENT_ID = secrets.google.clientId;
+    GOOGLE_DEFAULT_CLIENT_SECRET = secrets.google.clientSecret;
+    GOOGLE_API_KEY = secrets.google.apiKey;
+  };
+
   custom.homeNetwork = {
     ssids = [
       "Amir"

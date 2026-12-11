@@ -1,5 +1,6 @@
 {
   inputs,
+  lib,
   ...
 }:
 {
@@ -16,4 +17,6 @@
     ../modules/systemd
     ../modules/scripts
   ];
+
+  custom.vpsBackup.enable = lib.mkDefault true;
 }

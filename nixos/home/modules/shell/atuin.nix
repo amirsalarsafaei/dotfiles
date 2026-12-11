@@ -10,8 +10,8 @@ in
   options.custom.atuin = {
     autoSync = lib.mkOption {
       type = lib.types.bool;
-      default = config.custom.personal.enable;
-      description = "Enable automatic history sync with the personal Atuin server.";
+      default = true;
+      description = "Enable automatic history sync with the Atuin server.";
     };
 
     syncAddress = lib.mkOption {

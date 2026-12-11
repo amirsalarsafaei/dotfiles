@@ -1,3 +1,4 @@
+{ lib, ... }:
 {
   imports = [
     ../modules/shell
@@ -7,4 +8,6 @@
     ../modules/programs/development/zoxide.nix
     ../modules/programs/development/tealdeer.nix
   ];
+
+  custom.fortunes.enable = lib.mkDefault true;
 }

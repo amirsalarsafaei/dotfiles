@@ -1,6 +1,6 @@
 {
   pkgs,
-  dataScience ? false,
+  extraPackages ? (_: [ ]),
 }:
 pkgs.python3.withPackages (
   ps:
@@ -27,10 +27,5 @@ pkgs.python3.withPackages (
     ps.python-docx
     ps.python-pptx
   ]
-  ++ pkgs.lib.optionals dataScience [
-    ps.jupyterlab
-    ps.notebook
-    ps.ipykernel
-    ps.scikit-learn
-  ]
+  ++ extraPackages ps
 )

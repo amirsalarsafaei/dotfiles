@@ -1,11 +1,11 @@
 {
-  config,
+  lib,
   osConfig ? { },
   ...
 }:
 {
   services.spotifyd = {
-    enable = config.custom.personal.enable;
+    enable = lib.mkDefault true;
     settings = {
       device_name = osConfig.networking.hostName or "nixos";
       device_type = "computer";

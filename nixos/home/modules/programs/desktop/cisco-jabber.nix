@@ -96,22 +96,26 @@ let
     '';
   };
 in
-lib.mkIf config.custom.work.enable {
-  home.packages = [
-    ciscoJabberWine
-    ciscoJabberBootstrap
-    ciscoJabberInstall
-    ciscoJabberLaunch
-  ];
+{
+  options.custom.ciscoJabber.enable = lib.mkEnableOption "Cisco Jabber Wine wrapper";
 
-  xdg.desktopEntries.cisco-jabber = {
-    name = "Cisco Jabber";
-    comment = "Cisco Jabber (Wine)";
-    exec = lib.getExe ciscoJabberLaunch;
-    terminal = false;
-    categories = [
-      "Network"
-      "InstantMessaging"
+  config = lib.mkIf config.custom.ciscoJabber.enable {
+    home.packages = [
+      ciscoJabberWine
+      ciscoJabberBootstrap
+      ciscoJabberInstall
+      ciscoJabberLaunch
     ];
+
+    xdg.desktopEntries.cisco-jabber = {
+      name = "Cisco Jabber";
+      comment = "Cisco Jabber (Wine)";
+      exec = lib.getExe ciscoJabberLaunch;
+      terminal = false;
+      categories = [
+        "Network"
+        "InstantMessaging"
+      ];
+    };
   };
 }

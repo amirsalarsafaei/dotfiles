@@ -12,12 +12,14 @@ in
       stateHome,
       settings,
       ipGuard ? null,
+      enableManagement ? false,
       extraServiceConfig ? { },
     }:
     let
       stateDir = "${stateHome}/${stateDirName}";
       authDir = "${stateDir}/auth";
       configPath = "${stateDir}/config.yaml";
+      managementKeyPath = "${stateDir}/management-key";
       url = "http://127.0.0.1:${toString port}";
       proxyBin = lib.getExe pkgs.cliproxyapi;
 
@@ -43,6 +45,13 @@ in
             mv -fT "$tmp" client-key
             tmp=$(mktemp .config.XXXXXXXX)
           fi
+          ${lib.optionalString enableManagement ''
+            if [[ ! -s management-key ]]; then
+              uuidgen --random > "$tmp"
+              mv -fT "$tmp" management-key
+              tmp=$(mktemp .config.XXXXXXXX)
+            fi
+          ''}
           jq --rawfile key client-key '.access."api-keys" = [($key | rtrimstr("\n"))]' ${settingsFile} > "$tmp"
           mv -fT "$tmp" config.yaml
         '';
@@ -53,6 +62,10 @@ in
         text = ''
           ${lib.optionalString (ipGuard != null) (lib.getExe ipGuard)}
           ${lib.getExe prepare}
+          ${lib.optionalString enableManagement ''
+            MANAGEMENT_PASSWORD=$(< ${lib.escapeShellArg managementKeyPath})
+            export MANAGEMENT_PASSWORD
+          ''}
           exec ${proxyBin} -config ${lib.escapeShellArg configPath}
         '';
       };
@@ -82,6 +95,7 @@ in
         stateDir
         authDir
         configPath
+        managementKeyPath
         url
         proxyBin
         prepare

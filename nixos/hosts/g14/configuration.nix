@@ -146,7 +146,6 @@ in
       claudeCode = {
         enableLocal = true;
         enableGeminiClaude = true;
-        plugins.local."clangd-lsp@claude-plugins-official" = true;
       };
       opencode.enableLocal = true;
     };
@@ -190,9 +189,11 @@ in
 
   home-manager.users.fateme = { config, ... }: {
     custom = {
-      personal.enable = false;
+      atuin.autoSync = false;
+      fortunes.enable = false;
+      git.defaultUser.enable = false;
       ntfy.enable = false;
-      claudeCode.enablePersonalDeepseek = true;
+      claudeCode.enablePersonal = false;
     };
 
     home.file."personal-deepseek".source = config.lib.file.mkOutOfStoreSymlink amirsalarDeepseekKey;
@@ -307,12 +308,22 @@ in
     };
     boot.blacklistedKernelModules = blacklistNvidia;
 
-    custom.hyprland.monitorConfig = "eDP-1,2880x1800@120,0x0,1.6";
+    custom.hyprland.monitors."eDP-1" = {
+      mode = "2880x1800@120";
+      position = "0x0";
+      scale = "1.6";
+    };
   };
 
   hardware.nvidia-container-toolkit.enable = true;
 
-  custom.hyprland.monitorConfig = lib.mkDefault "DP-9,3440x1440@120,auto,auto";
+  custom.hyprland.monitors = {
+    "eDP-1" = {
+      bitdepth = 10;
+      cm = "auto";
+    };
+    "DP-9".mode = lib.mkDefault "3440x1440@120";
+  };
 
   services.udev.extraRules = ''
     SUBSYSTEM=="power_supply", KERNEL=="ACAD", ACTION=="change", RUN+="${lib.getExe' pkgs.systemd "systemctl"} --machine=amirsalar@ --user start oled-power-sync.service"
