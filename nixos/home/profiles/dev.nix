@@ -45,28 +45,29 @@ let
 in
 {
   imports = [
-    ../modules/shell
-    ../modules/neovim
+    ./shell.nix
+    ./editor.nix
     ../modules/dev-environment.nix
     ../modules/scripts/user.nix
     ../modules/packages/dev-core.nix
-    ../modules/programs/development/core.nix
-    ../modules/programs/development/claude-code.nix
+    ../modules/programs/development/nixtools.nix
+    ../modules/programs/development/antigravity.nix
+    ../modules/programs/development/codex.nix
+    ../modules/programs/development/claude
     ../modules/programs/development/opencode.nix
     ../modules/programs/development/agent-skills.nix
     ../modules/programs/development/ntfy.nix
   ];
 
   custom = {
-    neovim.enable = true;
     claudeCode = {
       enable = lib.mkDefault true;
       enablePersonal = lib.mkDefault (config.custom.claudeCode.enable && config.custom.personal.enable);
       enablePersonalDeepseek = lib.mkDefault (
         config.custom.claudeCode.enable && config.custom.personal.enable
       );
-      enableCaveman = config.custom.claudeCode.enable;
-      planner.enable = config.custom.claudeCode.enable;
+      enableCaveman = lib.mkDefault config.custom.claudeCode.enable;
+      planner.enable = lib.mkDefault config.custom.claudeCode.enable;
       plugins.personal."clangd-lsp@claude-plugins-official" = true;
       skillOverrides = lib.genAttrs samberGoSkills (_: "name-only") // {
         nix-environment = "on";
@@ -89,44 +90,7 @@ in
         "navi-cheats"
       ]
       ++ samberGoSkills;
-      targets = {
-        agents.enable = true;
-        gap-claude = {
-          enable = config.custom.claudeCode.enable;
-          dest = "${config.home.homeDirectory}/.config/gap-claude/skills";
-          structure = "symlink-tree";
-        };
-        local-claude = {
-          enable = config.custom.claudeCode.enable && config.custom.claudeCode.enableLocal;
-          dest = "${config.home.homeDirectory}/.config/local-claude/skills";
-          structure = "symlink-tree";
-        };
-        personal-claude = {
-          enable = config.custom.claudeCode.enable && config.custom.claudeCode.enablePersonal;
-          dest = "${config.home.homeDirectory}/.config/personal-claude/skills";
-          structure = "symlink-tree";
-        };
-        personal-deepseek-claude = {
-          enable = config.custom.claudeCode.enable && config.custom.claudeCode.enablePersonalDeepseek;
-          dest = "${config.home.homeDirectory}/.config/personal-deepseek-claude/skills";
-          structure = "symlink-tree";
-        };
-        orca-claude = {
-          enable = config.custom.claudeCode.enable && config.custom.claudeCode.enableOrca;
-          dest = "${config.home.homeDirectory}/.config/orca-claude/skills";
-          structure = "symlink-tree";
-        };
-        work-claude = {
-          enable = config.custom.claudeCode.enable && config.custom.claudeCode.enableWork;
-          dest = "${config.home.homeDirectory}/.config/work-claude/skills";
-          structure = "symlink-tree";
-        };
-        codex-claude = {
-          enable = config.custom.claudeCode.enable && config.custom.claudeCode.enableCodex;
-          dest = "${config.home.homeDirectory}/.config/codex-claude/skills";
-          structure = "symlink-tree";
-        };
-      };
+      targets.agents.enable = true;
     };
   };
 }

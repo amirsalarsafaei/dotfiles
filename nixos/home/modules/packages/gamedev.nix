@@ -1,11 +1,17 @@
 {
+  config,
   lib,
   pkgs,
-  currentHostname,
   ...
 }:
 {
-  home.packages = lib.optional (currentHostname == "g14") (
-    pkgs.unityhub.override { extraLibs = ps: [ ps.ncurses ]; }
-  );
+  options.custom.gamedev.enable = lib.mkEnableOption "Game development tools (Godot, Aseprite, Unity Hub)";
+
+  config = lib.mkIf config.custom.gamedev.enable {
+    home.packages = [
+      pkgs.aseprite
+      pkgs.godot
+      (pkgs.unityhub.override { extraLibs = ps: [ ps.ncurses ]; })
+    ];
+  };
 }

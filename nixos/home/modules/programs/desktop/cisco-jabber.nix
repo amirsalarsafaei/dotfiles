@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  currentHostname,
   ...
 }:
 let
@@ -97,7 +96,7 @@ let
     '';
   };
 in
-lib.mkIf (currentHostname == "t14") {
+lib.mkIf config.custom.work.enable {
   home.packages = [
     ciscoJabberWine
     ciscoJabberBootstrap
@@ -108,7 +107,7 @@ lib.mkIf (currentHostname == "t14") {
   xdg.desktopEntries.cisco-jabber = {
     name = "Cisco Jabber";
     comment = "Cisco Jabber (Wine)";
-    exec = "${ciscoJabberLaunch}/bin/cisco-jabber";
+    exec = lib.getExe ciscoJabberLaunch;
     terminal = false;
     categories = [
       "Network"

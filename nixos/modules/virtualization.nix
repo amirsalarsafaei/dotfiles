@@ -6,8 +6,9 @@
 }:
 let
   cfg = config.custom.virtualization;
+  primaryUser = config.custom.user.name;
   user = "qemu-libvirtd";
-  home = config.users.users.amirsalar.home;
+  home = config.users.users.${primaryUser}.home;
   virsh = "${lib.getExe' pkgs.libvirt "virsh"} -c qemu:///system";
   awk = lib.getExe pkgs.gawk;
   setfacl = lib.getExe' pkgs.acl "setfacl";
@@ -17,18 +18,13 @@ in
   options.custom.virtualization.sharedPaths = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ ];
-    description = ''
-      Host directories exposed to virtual machines. When
-      virtualisation.libvirtd.qemu.runAsRoot is disabled these are made readable and
-      writable by the unprivileged QEMU user, including default ACLs so that newly
-      created files and directories inherit access.
-    '';
+    description = "Host directories exposed to virtual machines.";
   };
 
   config = {
     programs.virt-manager.enable = true;
 
-    users.users.amirsalar.extraGroups = [
+    users.users.${primaryUser}.extraGroups = [
       "kvm"
       "libvirtd"
     ];
@@ -54,9 +50,8 @@ in
           fi
         '';
       };
-    }
-    // lib.optionalAttrs (!config.virtualisation.libvirtd.qemu.runAsRoot) {
-      libvirt-shared-paths = {
+
+      libvirt-shared-paths = lib.mkIf (!config.virtualisation.libvirtd.qemu.runAsRoot) {
         description = "Grant the unprivileged QEMU user access to host paths shared with VMs";
         before = [ "libvirtd.service" ];
         wantedBy = [ "multi-user.target" ];
@@ -67,11 +62,13 @@ in
         script = ''
           set -euo pipefail
 
-          ${setfacl} -m u:${user}:--x -m m::--x ${lib.escapeShellArg home}
+          ${setfacl} -m u:${user}:--x ${lib.escapeShellArg home}
 
           ${lib.concatMapStrings (path: ''
-            ${setfacl} -R -m u:${user}:rwX ${lib.escapeShellArg path}
-            ${find} ${lib.escapeShellArg path} -type d -exec ${setfacl} -d -m u:${user}:rwX {} +
+            if [ -d ${lib.escapeShellArg path} ]; then
+              ${setfacl} -R -m u:${user}:rwX ${lib.escapeShellArg path}
+              ${find} ${lib.escapeShellArg path} -type d -exec ${setfacl} -d -m u:${user}:rwX {} +
+            fi
           '') cfg.sharedPaths}
         '';
       };
@@ -87,7 +84,7 @@ in
           swtpm.enable = true;
           vhostUserPackages = [ pkgs.virtiofsd ];
           verbatimConfig = ''
-            virtiofsd = "${pkgs.virtiofsd}/bin/virtiofsd"
+            virtiofsd = "${lib.getExe pkgs.virtiofsd}"
           '';
         };
       };

@@ -4,25 +4,41 @@
   pkgs,
   ...
 }:
-lib.mkIf config.custom.personal.enable {
-  systemd.user.services."vps-dbbackup" = {
-    Unit.Description = "Backup the VPS Postgres Database to local system";
-    Service = {
-      Type = "oneshot";
-      ExecStart = "${pkgs.writeShellScript "backup-vps" ''
-        export BACKUP_DIR="${config.home.homeDirectory}/backups"
-        mkdir -p "$BACKUP_DIR"
-
-        ssh finRoot "pg_dump -U amirsalarsafaeicom amirsalarsafaeicom" \
-          | gzip > "$BACKUP_DIR/vps-dbbackup-$(date '+%Y-%m-%d_%H-%M-%S').sql.gz"
-      ''}";
-    };
+let
+  backupScript = pkgs.writeShellApplication {
+    name = "backup-vps";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gzip
+      pkgs.openssh
+    ];
+    text = ''
+      backup_dir="${config.home.homeDirectory}/backups"
+      mkdir -p "$backup_dir"
+      out="$backup_dir/vps-dbbackup-$(date '+%Y-%m-%d_%H-%M-%S').sql.gz"
+      tmp="$(mktemp "$backup_dir/.vps-dbbackup.XXXXXX")"
+      trap 'rm -f "$tmp"' EXIT
+      ssh finRoot "pg_dump -U amirsalarsafaeicom amirsalarsafaeicom" | gzip > "$tmp"
+      mv -f "$tmp" "$out"
+      trap - EXIT
+    '';
   };
+in
+{
+  config = lib.mkIf config.custom.personal.enable {
+    systemd.user.services."vps-dbbackup" = {
+      Unit.Description = "Backup the VPS Postgres Database to local system";
+      Service = {
+        Type = "oneshot";
+        ExecStart = lib.getExe backupScript;
+      };
+    };
 
-  systemd.user.timers."vps-dbbackup" = {
-    Unit.Description = "Periodic daily backup of VPS DB";
-    Install.WantedBy = [ "timers.target" ];
-    Timer.OnCalendar = "daily";
-    Timer.Persistent = true;
+    systemd.user.timers."vps-dbbackup" = {
+      Unit.Description = "Periodic daily backup of VPS DB";
+      Install.WantedBy = [ "timers.target" ];
+      Timer.OnCalendar = "daily";
+      Timer.Persistent = true;
+    };
   };
 }

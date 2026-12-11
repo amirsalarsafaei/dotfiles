@@ -775,7 +775,7 @@ Item {
                     Visualizer {
                         Layout.fillWidth: true
                         implicitHeight: boardLyrics.available ? 32 : 70
-                        bars: 40
+                        bars: 32
                         running: content.shown && content.player !== null && content.player.isPlaying
                         opacity: running ? 1 : 0.25
                     }

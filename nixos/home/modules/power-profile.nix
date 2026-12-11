@@ -1,17 +1,11 @@
 { lib, ... }:
+let
+  powerProfileLib = import ../../lib/power-profile.nix { inherit lib; };
+in
 {
   options.custom.powerProfile = lib.mkOption {
-    type = lib.types.enum [
-      "normal"
-      "low-power"
-      "performance"
-    ];
+    type = powerProfileLib.type;
     default = "normal";
-    description = ''
-      Power profile passed down from the NixOS host (via
-      home-manager.sharedModules). Per-user modules — e.g. swaync vs
-      dunst — switch on this so the same dotfiles work for both
-      specialisations without per-host duplication.
-    '';
+    description = "Power profile passed down from the NixOS host.";
   };
 }

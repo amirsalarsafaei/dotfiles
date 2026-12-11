@@ -1,0 +1,16 @@
+% media, yt-dlp, ffmpeg
+
+# List available formats for a URL
+yt-dlp -F <url>
+
+# Download the best video and audio
+yt-dlp -f 'bv*+ba' <url>
+
+# Download audio only as MP3
+yt-dlp -x --audio-format mp3 <url>
+
+# Extract audio from a local video
+ffmpeg -i <input> -vn -c:a libmp3lame -q:a 2 <output.mp3>
+
+# Cut a clip without re-encoding
+ffmpeg -ss <start> -to <end> -i <input> -c copy <output>

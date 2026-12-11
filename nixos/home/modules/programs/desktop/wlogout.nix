@@ -1,9 +1,17 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   theme = config.custom.theme.resolved;
   t = theme.colors;
   s = theme.surfaces;
   a = theme.accents;
+  loginctl = lib.getExe' pkgs.systemd "loginctl";
+  systemctl = lib.getExe' pkgs.systemd "systemctl";
+  uwsm = lib.getExe pkgs.uwsm;
 in
 {
   programs.wlogout = {
@@ -11,37 +19,37 @@ in
     layout = [
       {
         label = "lock";
-        action = "loginctl lock-session";
+        action = "${loginctl} lock-session";
         text = "Lock";
         keybind = "l";
       }
       {
         label = "logout";
-        action = "uwsm stop";
+        action = "${uwsm} stop";
         text = "Logout";
         keybind = "e";
       }
       {
         label = "suspend";
-        action = "systemctl suspend";
+        action = "${systemctl} suspend";
         text = "Suspend";
         keybind = "s";
       }
       {
         label = "hibernate";
-        action = "systemctl hibernate";
+        action = "${systemctl} hibernate";
         text = "Hibernate";
         keybind = "h";
       }
       {
         label = "reboot";
-        action = "systemctl reboot";
+        action = "${systemctl} reboot";
         text = "Reboot";
         keybind = "r";
       }
       {
         label = "shutdown";
-        action = "systemctl poweroff";
+        action = "${systemctl} poweroff";
         text = "Shutdown";
         keybind = "p";
       }
@@ -49,7 +57,7 @@ in
     style = ''
       * {
         background-image: none;
-        font-family: "Maple Mono NF", monospace;
+        font-family: "${theme.fonts.mono}", monospace;
         font-size: 18px;
         transition: 200ms cubic-bezier(0.25, 0.1, 0.25, 1);
       }
@@ -77,6 +85,4 @@ in
       }
     '';
   };
-
-  home.packages = [ pkgs.wlogout ];
 }

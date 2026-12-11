@@ -5,7 +5,7 @@
   ...
 }:
 let
-  scenes = import ../../home/modules/programs/desktop/quickshell/scenes.nix;
+  scenes = import ../../lib/scenes.nix;
 
   sceneSession = pkgs.writeShellApplication {
     name = "hyprland-scene";
@@ -34,14 +34,14 @@ let
       echo "[Desktop Entry]"
       echo "Name=Hyprland · ${scene}"
       echo "Comment=Hyprland with the ${scene} desktop scene"
-      echo "Exec=${lib.getExe sceneSession} ${scene} $uwsm"
+      echo "Exec=${lib.getExe sceneSession} ${lib.escapeShellArg scene} $uwsm"
       echo "DesktopNames=Hyprland"
       echo "Type=Application"
     } >"$out/share/wayland-sessions/hyprland-${scene}.desktop"
   '') scenes.names;
 
   filteredSessions = pkgs.runCommand "greeter-sessions" { } ''
-    src=${config.services.displayManager.sessionData.desktops}
+    src=${lib.escapeShellArg (toString config.services.displayManager.sessionData.desktops)}
     uwsm=""
     if [ -e "$src/share/wayland-sessions/hyprland-uwsm.desktop" ]; then
       uwsm=$(sed -n 's/^Exec=//p' "$src/share/wayland-sessions/hyprland-uwsm.desktop" | head -n 1)
@@ -90,7 +90,7 @@ in
         "--user-menu"
         "--asterisks"
         "--greeting 'Welcome back'"
-        "--sessions ${sessions}"
+        "--sessions ${lib.escapeShellArg sessions}"
         "--theme '${theme}'"
       ];
       user = "greeter";

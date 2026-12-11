@@ -1,0 +1,16 @@
+% process, procs, btop
+
+# Show processes as a tree
+procs --tree
+
+# Find processes matching a keyword
+procs <keyword>
+
+# Sort processes by CPU usage
+procs --sortd cpu
+
+# Sort processes by memory usage
+procs --sortd mem
+
+# Open the interactive system monitor
+btop

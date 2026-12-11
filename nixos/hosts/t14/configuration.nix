@@ -1,16 +1,16 @@
 {
+  config,
   lib,
   pkgs,
   inputs,
   ...
 }:
 let
-  hardening = import ../../home/modules/systemd/lib.nix { inherit lib; };
+  hardening = import ../../lib/systemd.nix { inherit lib; };
 in
 {
   imports = [
     inputs.lanzaboote.nixosModules.lanzaboote
-    ./hardware-configuration.nix
     ./disko.nix
     ../../modules/laptop.nix
     ../../modules/work.nix
@@ -20,19 +20,22 @@ in
     ../../modules/virtualization.nix
   ];
 
-  isLaptop = true;
-  isWork = true;
   custom = {
+    host = {
+      isLaptop = true;
+      isWork = true;
+    };
     dynamicPowerProfiles = true;
     powerProfile = "performance";
     batteryPowerProfile = "power-saver";
+    hyprland = {
+      monitorConfig = "desc:LG Electronics LG Ultra HD,2560x1440@60,auto,auto";
+      xwaylandDpi = 144;
+      compactOutput = "eDP-1";
+    };
   };
 
-  hyprland.monitorConfig = "desc:LG Electronics LG Ultra HD,2560x1440@60,auto,auto";
-
-  hyprland.xwaylandDpi = 144;
-
-  hyprland.compactOutput = "eDP-1";
+  home-manager.users.amirsalar.custom.desktop.javaUiScale = "1.5";
 
   systemd.services.rapl-power-limit = {
     description = "Raise the package power limit on AC in the performance profile";
@@ -119,7 +122,7 @@ in
 
   services.fprintd.enable = true;
   systemd.services.fprintd.serviceConfig.TimeoutStopSec = "5s";
-  powerManagement.resumeCommands = "${pkgs.systemd}/bin/systemctl --no-block try-restart fprintd.service";
+  powerManagement.resumeCommands = "${lib.getExe' config.systemd.package "systemctl"} --no-block try-restart fprintd.service";
   services.logind.settings.Login = {
     HandlePowerKey = "ignore";
     HandlePowerKeyLongPress = "poweroff";
@@ -139,8 +142,6 @@ in
       enable = true;
       pkiBundle = "/var/lib/sbctl";
     };
-    loader.efi.canTouchEfiVariables = true;
-    kernelPackages = pkgs.linuxPackages_latest;
     kernel.sysctl = {
       "kernel.softlockup_panic" = 1;
       "kernel.hardlockup_panic" = 1;
@@ -149,16 +150,6 @@ in
 
   environment.systemPackages = with pkgs; [
     sbctl
-    vim
-    wget
-    git
-    zsh
-    brightnessctl
-    xdg-utils
-    iwd
-    alsa-utils
-    wireplumber
-    kdePackages.qtmultimedia
     libfido2
     s-tui
     stress-ng

@@ -1,0 +1,16 @@
+% dns, doggo, dig
+
+# Query a domain's A and AAAA records
+doggo <domain>
+
+# Query MX records
+doggo MX <domain>
+
+# Query through Cloudflare's resolver
+doggo <domain> @1.1.1.1
+
+# Trace delegation from the root servers
+doggo <domain> --trace
+
+# Query TXT records
+doggo TXT <domain>

@@ -50,7 +50,7 @@
       };
     };
 
-    users.users.amirsalar.extraGroups = [ "incus-admin" ];
+    users.users.${config.custom.user.name}.extraGroups = [ "incus-admin" ];
     networking = {
       nftables = {
         enable = true;

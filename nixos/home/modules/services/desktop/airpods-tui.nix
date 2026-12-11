@@ -6,8 +6,8 @@
 }:
 let
   cfg = config.custom.airpods;
-  hardening = import ../../systemd/lib.nix { inherit lib; };
-  airpods-tui = pkgs.callPackage ../../../../pkgs/airpods-tui.nix { };
+  hardening = import ../../../../lib/systemd.nix { inherit lib; };
+  airpods-tui = pkgs.local.airpods-tui;
   toml = pkgs.formats.toml { };
 
   daemonRuntime = "airpods-tui";

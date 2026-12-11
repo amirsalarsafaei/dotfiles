@@ -1,0 +1,1 @@
+- The network namespace is unshared (`--sandbox-net`): there is no network access at all.

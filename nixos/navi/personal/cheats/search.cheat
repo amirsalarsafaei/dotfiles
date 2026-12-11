@@ -1,0 +1,52 @@
+% search, tv, television, fd, tldr, ast-grep
+
+# Search files in the current directory with television
+tv
+
+# Pick a file from the files channel and print its path
+tv files
+
+# Search file contents with a live preview
+tv text
+
+# Browse the current git diff
+tv git-diff
+
+# Browse recent commits
+tv git-log
+
+# Fuzzy-filter any command's output
+<command> | tv
+
+# List television channels
+tv list-channels
+
+# Ad-hoc fuzzy search over a command's output
+tv --source-command '<source-command>'
+
+# Open the selected file in vim
+vim "$(tv files)"
+
+# Find files matching a pattern, respecting gitignore
+fd <pattern>
+
+# Find files with an extension
+fd -e <ext>
+
+# Find directories matching a pattern
+fd --type d <pattern>
+
+# Run a command on every matching file
+fd -e <ext> --exec <command> {}
+
+# Show practical examples for a command
+tldr <command>
+
+# Refresh the tldr cache
+tldr --update
+
+# Search Go code for a structural pattern
+ast-grep run -l go -p '<pattern>'
+
+# Rewrite a structural pattern in place
+ast-grep run -l <lang> -p '<pattern>' -r '<replacement>' <path>

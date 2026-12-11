@@ -11,7 +11,9 @@ let
 
   homeSsidsShell = lib.concatMapStringsSep " " (s: lib.escapeShellArg s) cfg.ssids;
 
-  envVarLines = lib.concatStringsSep "\n" (lib.mapAttrsToList (k: v: "${k}=${v}") cfg.envVars);
+  envVarLines = lib.concatStringsSep "\n" (
+    lib.mapAttrsToList (k: v: "${k}=${lib.escapeShellArg v}") cfg.envVars
+  );
   envVarNames = lib.concatStringsSep " " (lib.attrNames cfg.envVars);
 
   mqttPubInvocation = ''
@@ -114,6 +116,7 @@ let
     runtimeInputs = [
       pkgs.systemd
       pkgs.coreutils
+      pkgs.jq
     ];
     text = ''
       state="not_home"
@@ -141,7 +144,8 @@ let
           cat /run/at-home/env 2>/dev/null || true
           ;;
         json)
-          printf '{"state":"%s","ssid":"%s","iface":"%s"}\n' "$state" "$ssid" "$iface"
+          jq -nc --arg state "$state" --arg ssid "$ssid" --arg iface "$iface" \
+            '{state: $state, ssid: $ssid, iface: $iface}'
           ;;
         *)
           echo "usage: at-home [status|env|json]" >&2
@@ -271,31 +275,10 @@ in
     systemd.tmpfiles.rules = [
       "d /run/at-home 0755 root root - -"
       "f /run/at-home/state 0644 root root - not_home"
-      "f /run/at-home/env   0644 root root - AT_HOME=0\\nAT_HOME_STATE=not_home\\nAT_HOME_VARS=${envVarNames}\\n"
+      "f /run/at-home/env   0644 root root - AT_HOME=0\\nAT_HOME_STATE=not_home\\nAT_HOME_VARS='${envVarNames}'\\n"
     ];
 
     environment.systemPackages = [ atHomeBin ] ++ lib.optional mqtt.enable pkgs.mosquitto;
-
-    home-manager.sharedModules = [
-      {
-        programs.zsh.initContent = ''
-          _athome_load() {
-            if [[ -r /run/at-home/env ]]; then
-              if [[ -n "''${AT_HOME_VARS-}" ]]; then
-                for _v in ''${=AT_HOME_VARS}; do unset "$_v"; done
-              fi
-              unset AT_HOME AT_HOME_STATE AT_HOME_SSID AT_HOME_IFACE AT_HOME_VARS
-              set -a
-              source /run/at-home/env
-              set +a
-            fi
-          }
-          _athome_load
-          autoload -Uz add-zsh-hook
-          add-zsh-hook precmd _athome_load
-        '';
-      }
-    ];
 
     networking.networkmanager.dispatcherScripts = [
       {

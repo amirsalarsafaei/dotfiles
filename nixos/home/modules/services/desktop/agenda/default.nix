@@ -6,7 +6,8 @@
 }:
 let
   planner = config.custom.claudeCode.planner.enable;
-  hardening = import ../../../systemd/lib.nix { inherit lib; };
+  hardening = import ../../../../../lib/systemd.nix { inherit lib; };
+  vaultRel = config.custom.obsidian.vaultRel;
 
   network = [
     "AF_INET"
@@ -19,7 +20,7 @@ let
     BindPaths = [ "%h/.local/share/gcalcli" ];
     BindReadOnlyPaths = [
       "-%h/.config/gcalcli"
-      "-%h/Documents/amirsalar-vault"
+      "-%h/${vaultRel}"
     ];
     InaccessiblePaths = [ "/run/dbus" ];
     RestrictAddressFamilies = network;
@@ -31,8 +32,9 @@ let
     text = ''
       export AGENDA_GCALCLI=${lib.getExe pkgs.gcalcli}
       export AGENDA_NOTIFY_SEND=${lib.getExe pkgs.libnotify}
-      export AGENDA_PKILL=${lib.getExe' pkgs.procps "pkill"}
       export AGENDA_OAUTH_CLIENT=${config.sops.secrets.google_calendar_oauth_client.path}
+      export AGENDA_TERMINAL=${lib.getExe config.programs.ghostty.package}
+      export AGENDA_VAULT="$HOME/${vaultRel}"
       export AGENDA_SELF="$0"
       exec ${lib.getExe pkgs.python3} ${./agenda.py} "$@"
     '';
@@ -70,6 +72,66 @@ let
       };
     }
   );
+
+  agendaJobs = {
+    agenda-refresh = {
+      serviceDescription = "Refresh today's agenda and send upcoming event reminders";
+      timerDescription = "Refresh today's agenda every three minutes";
+      subcommand = "update";
+      timer = {
+        OnActiveSec = "45s";
+        OnUnitActiveSec = "3m";
+        AccuracySec = "30s";
+      };
+    };
+    agenda-remind = {
+      serviceDescription = "Send event reminders and daytime todo reviews";
+      timerDescription = "Check upcoming events and todo review slots every minute";
+      subcommand = "remind";
+      timer = {
+        OnCalendar = "minutely";
+        AccuracySec = "5s";
+      };
+    };
+    agenda-day = {
+      serviceDescription = "Show today's agenda once each morning";
+      timerDescription = "Show today's agenda after login and each morning";
+      subcommand = "day";
+      timer = {
+        OnActiveSec = "2m";
+        OnCalendar = "*-*-* 08:30:00";
+        Persistent = true;
+      };
+    };
+  };
+
+  mkAgendaService = _: job: {
+    Unit = {
+      Description = job.serviceDescription;
+      After = [ config.wayland.systemd.target ];
+      PartOf = [ config.wayland.systemd.target ];
+    };
+    Service = lib.mkMerge [
+      hardening.user
+      agendaSandbox
+      {
+        Type = "oneshot";
+        ExecStart = "${lib.getExe agenda} ${job.subcommand}";
+      }
+    ];
+  };
+
+  mkAgendaTimer = name: job: {
+    Unit = {
+      Description = job.timerDescription;
+      After = [ config.wayland.systemd.target ];
+      PartOf = [ config.wayland.systemd.target ];
+    };
+    Timer = job.timer // {
+      Unit = "${name}.service";
+    };
+    Install.WantedBy = [ config.wayland.systemd.target ];
+  };
 in
 {
   sops.secrets.google_calendar_oauth_client = { };
@@ -85,11 +147,7 @@ in
 
   custom.sessionBusProxy = {
     agenda = {
-      services = [
-        "agenda-refresh"
-        "agenda-remind"
-        "agenda-day"
-      ];
+      services = builtins.attrNames agendaJobs;
       talk = [ "org.freedesktop.Notifications" ];
     };
 
@@ -116,7 +174,7 @@ in
       Install.WantedBy = [ "sockets.target" ];
     };
 
-    services = {
+    services = lib.mapAttrs mkAgendaService agendaJobs // {
       "agenda-mcp@" = lib.mkIf planner {
         Unit.Description = "Google Calendar MCP server for one Claude Code session";
         Service = lib.mkMerge [
@@ -132,100 +190,8 @@ in
           }
         ];
       };
-
-      agenda-refresh = {
-        Unit = {
-          Description = "Refresh today's agenda and send upcoming event reminders";
-          After = [ "graphical-session.target" ];
-          PartOf = [ "graphical-session.target" ];
-        };
-        Service = lib.mkMerge [
-          hardening.user
-          agendaSandbox
-          {
-            Type = "oneshot";
-            ExecStart = "${lib.getExe agenda} update";
-          }
-        ];
-      };
-
-      agenda-remind = {
-        Unit = {
-          Description = "Send event reminders and daytime todo reviews";
-          After = [ "graphical-session.target" ];
-          PartOf = [ "graphical-session.target" ];
-        };
-        Service = lib.mkMerge [
-          hardening.user
-          agendaSandbox
-          {
-            Type = "oneshot";
-            ExecStart = "${lib.getExe agenda} remind";
-          }
-        ];
-      };
-
-      agenda-day = {
-        Unit = {
-          Description = "Show today's agenda once each morning";
-          After = [ "graphical-session.target" ];
-          PartOf = [ "graphical-session.target" ];
-        };
-        Service = lib.mkMerge [
-          hardening.user
-          agendaSandbox
-          {
-            Type = "oneshot";
-            ExecStart = "${lib.getExe agenda} day";
-          }
-        ];
-      };
     };
 
-    timers = {
-      agenda-refresh = {
-        Unit = {
-          Description = "Refresh today's agenda every three minutes";
-          After = [ "graphical-session.target" ];
-          PartOf = [ "graphical-session.target" ];
-        };
-        Timer = {
-          OnActiveSec = "45s";
-          OnUnitActiveSec = "3m";
-          AccuracySec = "30s";
-          Unit = "agenda-refresh.service";
-        };
-        Install.WantedBy = [ "graphical-session.target" ];
-      };
-
-      agenda-remind = {
-        Unit = {
-          Description = "Check upcoming events and todo review slots every minute";
-          After = [ "graphical-session.target" ];
-          PartOf = [ "graphical-session.target" ];
-        };
-        Timer = {
-          OnCalendar = "minutely";
-          AccuracySec = "5s";
-          Unit = "agenda-remind.service";
-        };
-        Install.WantedBy = [ "graphical-session.target" ];
-      };
-
-      agenda-day = {
-        Unit = {
-          Description = "Show today's agenda after login and each morning";
-          After = [ "graphical-session.target" ];
-          PartOf = [ "graphical-session.target" ];
-        };
-        Timer = {
-          OnActiveSec = "2m";
-          OnCalendar = "*-*-* 08:30:00";
-          Persistent = true;
-          Unit = "agenda-day.service";
-        };
-        Install.WantedBy = [ "graphical-session.target" ];
-      };
-    };
+    timers = lib.mapAttrs mkAgendaTimer agendaJobs;
   };
 }

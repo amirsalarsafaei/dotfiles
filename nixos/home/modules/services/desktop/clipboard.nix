@@ -5,7 +5,7 @@
   ...
 }:
 let
-  hardening = import ../../systemd/lib.nix { inherit lib; };
+  hardening = import ../../../../lib/systemd.nix { inherit lib; };
 
   wayland = {
     BindReadOnlyPaths = [
@@ -27,6 +27,33 @@ let
       RuntimeDirectoryPreserve = "yes";
     }
   ];
+
+  clipboardMenu = pkgs.writeShellApplication {
+    name = "clipboard-menu";
+    runtimeInputs = [
+      pkgs.cliphist
+      pkgs.coreutils
+      pkgs.hyprland
+      pkgs.jq
+      pkgs.rofi
+      pkgs.wl-clipboard
+      pkgs.wtype
+    ];
+    text = ''
+      active=$(hyprctl activewindow -j 2>/dev/null | jq -r '.class // empty')
+      cl() { XDG_CACHE_HOME="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" cliphist "$@"; }
+      sel=$(cl list | rofi -dmenu -i -display-columns 2 -p "󰅍 Clipboard") || exit 0
+      if [ -z "$sel" ]; then exit 0; fi
+      printf '%s\n' "$sel" | cl decode | wl-copy
+      sleep 0.12
+      case "$active" in
+        com.mitchellh.ghostty|*[Aa]lacritty*|*[Kk]itty*|*[Ff]oot*|org.wezfurlong.wezterm)
+          wtype -M ctrl -M shift -k v -m shift -m ctrl ;;
+        *)
+          wtype -M ctrl -k v -m ctrl ;;
+      esac
+    '';
+  };
 in
 {
   services.cliphist.enable = true;
@@ -35,23 +62,9 @@ in
     "R %h/.cache/cliphist - - - -"
   ];
 
-  home.packages = [
-    (pkgs.writeShellScriptBin "clipboard-menu" ''
-      active=$(hyprctl activewindow -j 2>/dev/null | ${lib.getExe pkgs.jq} -r '.class // empty')
-      cl() { XDG_CACHE_HOME="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" ${lib.getExe pkgs.cliphist} "$@"; }
-      sel=$(cl list \
-        | ${lib.getExe pkgs.rofi} -dmenu -i -display-columns 2 -p "󰅍 Clipboard") || exit 0
-      if [ -z "$sel" ]; then exit 0; fi
-      printf '%s\n' "$sel" | cl decode | ${lib.getExe' pkgs.wl-clipboard "wl-copy"}
-      sleep 0.12
-      case "$active" in
-        com.mitchellh.ghostty|*[Aa]lacritty*|kitty|*[Ff]oot*|org.wezfurlong.wezterm|*[Kk]itty*)
-          ${lib.getExe pkgs.wtype} -M ctrl -M shift -k v -m shift -m ctrl ;;
-        *)
-          ${lib.getExe pkgs.wtype} -M ctrl -k v -m ctrl ;;
-      esac
-    '')
-  ];
+  home.packages = [ clipboardMenu ];
+
+  custom.keys.commands.clipboard = lib.getExe clipboardMenu;
 
   systemd.user.services = {
     cliphist.Service = cliphistSandbox;
@@ -60,8 +73,8 @@ in
     wl-clip-persist = {
       Unit = {
         Description = "Persist Wayland clipboard after the source app exits";
-        PartOf = [ "graphical-session.target" ];
-        After = [ "graphical-session.target" ];
+        PartOf = [ config.wayland.systemd.target ];
+        After = [ config.wayland.systemd.target ];
       };
       Service = lib.mkMerge [
         hardening.user
@@ -72,7 +85,7 @@ in
           RestartSec = 2;
         }
       ];
-      Install.WantedBy = [ "graphical-session.target" ];
+      Install.WantedBy = [ config.wayland.systemd.target ];
     };
   };
 }

@@ -619,7 +619,7 @@ ShellRoot {
                 running: lock.secure && (!root.idle || root.unlocking)
                 now: clock.date
                 sized: (surface.monitor?.height ?? 0) > 0 || !surface.waiting
-                hd: (surface.monitor?.height ?? 0) > 1600
+                hd: (surface.monitor?.height ?? 0) > 2000
                 workspace: surface.monitor?.activeWorkspace?.id ?? 1
                 flare: Math.max(root.flare, root.warmth)
                 alarm: root.alarm

@@ -52,16 +52,7 @@ let
   };
 
   systemPkgs = with pkgs; [
-    git
-    vim
-    wget
-    zsh
-    brightnessctl
-    xdg-utils
     qemu
-    iwd
-    alsa-utils
-    wireplumber
     mesa-demos
 
     lxqt.lxqt-openssh-askpass
@@ -82,7 +73,6 @@ let
     mesa
     libva-utils
 
-    kdePackages.qtmultimedia
     esptool
     protonup-qt
     steam-run
@@ -117,13 +107,17 @@ let
 in
 {
   imports = [
-    ./hardware-configuration.nix
-    ./local-llm.nix
+    ./local-llm
     ../../modules/laptop.nix
     ../../modules/virtualization.nix
   ];
 
-  isLaptop = true;
+  custom.host.isLaptop = true;
+
+  nix.settings.trusted-users = [
+    "root"
+    "amirsalar"
+  ];
 
   custom.virtualization.sharedPaths = [ "/home/amirsalar/personal/kernel-dev" ];
 
@@ -143,8 +137,15 @@ in
 
   home-manager.users.amirsalar = {
     custom = {
+      git.signingKey = "C4586B386C780CCC";
+      gamedev.enable = true;
+      desktop.oledPowerSync = {
+        enable = true;
+        acSupply = "ACAD";
+      };
       claudeCode = {
         enableLocal = true;
+        enableGeminiClaude = true;
         plugins.local."clangd-lsp@claude-plugins-official" = true;
       };
       opencode.enableLocal = true;
@@ -194,8 +195,7 @@ in
       claudeCode.enablePersonalDeepseek = true;
     };
 
-    home.file."personal-deepseek".source =
-      config.lib.file.mkOutOfStoreSymlink amirsalarDeepseekKey;
+    home.file."personal-deepseek".source = config.lib.file.mkOutOfStoreSymlink amirsalarDeepseekKey;
   };
 
   users.users.amirsalar.homeMode = "710";
@@ -207,20 +207,20 @@ in
   systemd.services.supergfxd.path = [ pkgs.pciutils ];
 
   boot = {
-    loader = {
-      systemd-boot = {
-        enable = true;
-        extraEntries."arch.conf" = ''
-          title   Arch Linux
-          linux   /vmlinuz-linux
-          initrd  /initramfs-linux.img
-          options root=UUID=cf2d005d-e51b-45b2-a5eb-c4fcdc2d3c4c rw
-        '';
-      };
-      efi.canTouchEfiVariables = true;
+    loader.systemd-boot = {
+      enable = true;
+      extraEntries."arch.conf" = ''
+        title   Arch Linux
+        linux   /vmlinuz-linux
+        initrd  /initramfs-linux.img
+        options root=UUID=cf2d005d-e51b-45b2-a5eb-c4fcdc2d3c4c rw
+      '';
     };
-    kernelPackages = pkgs.linuxPackages_latest;
+    blacklistedKernelModules = [ "nvidia_wmi_ec_backlight" ];
+    kernelParams = [ "amdgpu.dcdebugmask=0x410" ];
   };
+
+  systemd.services.NetworkManager-wait-online.enable = false;
 
   services.xserver.videoDrivers = [
     "amdgpu"
@@ -228,25 +228,10 @@ in
   ];
   hardware = {
     inherit nvidia;
-    graphics = {
-      enable = true;
-      enable32Bit = true;
-    };
-  };
-
-  services.pulseaudio.enable = false;
-  security.rtkit.enable = true;
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    alsa.support32Bit = true;
-    pulse.enable = true;
-    jack.enable = true;
-    wireplumber.enable = true;
+    graphics.enable32Bit = true;
   };
 
   programs = {
-    firefox.enable = true;
     steam = {
       enable = true;
       remotePlay.openFirewall = true;
@@ -267,33 +252,11 @@ in
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
+    unitConfig.ConditionPathExists = "!/var/lib/flatpak/repo/config";
     serviceConfig.Type = "oneshot";
     script = ''
       ${lib.getExe pkgs.flatpak} remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
     '';
-  };
-
-  services.ollama = {
-    enable = true;
-    package = pkgs.ollama-cuda;
-  };
-
-  services.llama-cpp = {
-    enable = true;
-    settings = {
-      host = "127.0.0.1";
-      port = 5888;
-    };
-    openFirewall = false;
-    package = pkgs.llama-cpp;
-  };
-
-  services.open-webui = {
-    enable = true;
-    environment = {
-      OLLAMA_API_BASE_URL = "http://127.0.0.1:11434";
-      OFFLINE_MODE = "true";
-    };
   };
 
   services.howdy = {
@@ -301,9 +264,9 @@ in
     control = "sufficient";
     settings.video = {
       device_path = "/dev/video2";
-      certainty = 3.5;
-      timeout = 4;
-      dark_threshold = 50;
+      certainty = 5.0;
+      timeout = 6;
+      dark_threshold = 90;
     };
   };
 
@@ -342,17 +305,14 @@ in
       };
       nvidia-container-toolkit.enable = lib.mkForce false;
     };
-    boot = {
-      blacklistedKernelModules = blacklistNvidia;
-      extraModprobeConfig = lib.concatMapStringsSep "\n" (m: "blacklist ${m}") blacklistNvidia;
-    };
+    boot.blacklistedKernelModules = blacklistNvidia;
 
-    hyprland.monitorConfig = "eDP-1,2880x1800@120,0x0,1.6";
+    custom.hyprland.monitorConfig = "eDP-1,2880x1800@120,0x0,1.6";
   };
 
   hardware.nvidia-container-toolkit.enable = true;
 
-  hyprland.monitorConfig = lib.mkDefault "DP-9,3440x1440@120,auto,auto";
+  custom.hyprland.monitorConfig = lib.mkDefault "DP-9,3440x1440@120,auto,auto";
 
   services.udev.extraRules = ''
     SUBSYSTEM=="power_supply", KERNEL=="ACAD", ACTION=="change", RUN+="${lib.getExe' pkgs.systemd "systemctl"} --machine=amirsalar@ --user start oled-power-sync.service"

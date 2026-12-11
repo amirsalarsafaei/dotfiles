@@ -1,9 +1,10 @@
 { config, ... }:
 let
   isLowPower = config.custom.powerProfile == "low-power";
-  t = config.custom.theme.resolved.colors;
-  s = config.custom.theme.resolved.surfaces;
-  a = config.custom.theme.resolved.accents;
+  resolved = config.custom.theme.resolved;
+  t = resolved.colors;
+  s = resolved.surfaces;
+  a = resolved.accents;
 in
 {
   services.swaync = {
@@ -11,7 +12,7 @@ in
 
     style = ''
       * {
-        font-family: "Inter";
+        font-family: "${resolved.fonts.sans}";
         font-size: 12pt;
       }
 

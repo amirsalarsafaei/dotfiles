@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.custom.azothOled;
-  hardening = import ../../../systemd/lib.nix { inherit lib; };
+  hardening = import ../../../../../lib/systemd.nix { inherit lib; };
   theme = config.custom.theme.resolved;
 
   python = pkgs.python3.withPackages (ps: [
@@ -134,9 +134,9 @@ in
           PrivateDevices = false;
           Environment = [ "PULSE_SERVER=unix:%t/pulse/native" ];
           BindReadOnlyPaths = [
-            "-%t/claude-agents"
-            "-%t/lyrics"
-            "-%t/mood"
+            "-%t/${config.custom.claudeCode.agentStatus.dir}"
+            "-%t/${config.custom.lyrics.stateDir}"
+            "-%t/${config.custom.mood.stateDir}"
             "-%t/hypr"
             "-%t/pulse"
           ];

@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   pkgs,
   lib,
   ...
@@ -9,6 +10,7 @@ let
 in
 {
   imports = [
+    inputs.nixvim.homeModules.nixvim
     ./theme.nix
     ./keymaps.nix
     ./autocmds.nix
@@ -16,9 +18,17 @@ in
     ./lsp.nix
     ./completion.nix
     ./git.nix
-    ./editor.nix
+    ./telescope.nix
+    ./treesitter.nix
+    ./snacks.nix
+    ./navigation.nix
+    ./editing.nix
     ./ui.nix
-    ./tools.nix
+    ./formatting.nix
+    ./terminal.nix
+    ./debug.nix
+    ./ai.nix
+    ./embedded.nix
     ./markdown.nix
   ];
 

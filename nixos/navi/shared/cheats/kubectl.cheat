@@ -13,7 +13,7 @@ kubectl describe pod <pod> -n <namespace>
 kubectl logs -f <pod> -n <namespace>
 
 # Tail logs across pods by label with stern
-stern <selector> -n <namespace>
+stern -l <selector> -n <namespace>
 
 # Exec an interactive shell into a pod
 kubectl exec -it <pod> -n <namespace> -- /bin/sh
@@ -24,8 +24,11 @@ kubectl port-forward svc/<service> <local_port>:<remote_port> -n <namespace>
 # Get all resources in a namespace
 kubectl get all -n <namespace>
 
-# Show current context and namespace
+# List kubeconfig contexts
 kubectl config get-contexts
+
+# Show the current context and namespace
+kubectl config current-context && kubectl config view --minify -o jsonpath='{.contexts[0].context.namespace}'
 
 # Switch the current namespace for the active context
 kubectl config set-context --current --namespace=<namespace>

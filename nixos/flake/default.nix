@@ -2,11 +2,8 @@
   nixpkgs,
   nixpkgs-stable,
   home-manager,
-  nixvim,
   sops-nix,
   claude-code,
-  agent-skills,
-  stylix,
   disko,
   ...
 }@inputs:
@@ -45,11 +42,13 @@ let
 
   homeProfileModules = {
     base = ../home/profiles/base.nix;
+    shell = ../home/profiles/shell.nix;
+    editor = ../home/profiles/editor.nix;
+    server = ../home/profiles/server.nix;
     dev = ../home/profiles/dev.nix;
     theme = ../home/profiles/theme.nix;
     desktop = ../home/profiles/desktop.nix;
     full = ../home/profiles/full.nix;
-    franksalar = ../home/profiles/franksalar.nix;
   };
 
   nixosProfileModules = {
@@ -77,7 +76,7 @@ let
     useSops:
     lib.optionals useSops [
       sops-nix.homeManagerModules.sops
-      ../modules/sops.nix
+      ../home/modules/sops.nix
     ];
 
   sopsNixosModules =
@@ -86,12 +85,6 @@ let
       sops-nix.nixosModules.sops
       ../modules/sops.nix
     ];
-
-  commonHomeModules = [
-    agent-skills.homeManagerModules.default
-    nixvim.homeModules.nixvim
-    ../home/modules/agent-skills.nix
-  ];
 
   mkNixOS =
     hostname:
@@ -115,7 +108,6 @@ let
       modules =
         sopsNixosModules useSops
         ++ [
-          stylix.nixosModules.stylix
           { nixpkgs = commonNixpkgsConfig; }
         ]
         ++ nixosImports hostname hostConfig
@@ -134,11 +126,11 @@ let
               };
               sharedModules = lib.optionals useSopsHome [
                 sops-nix.homeManagerModules.sops
-              ] ++ commonHomeModules;
+              ];
               users = lib.genAttrs users (name: {
                 imports =
                   lib.optionals (useSopsHome && lib.elem name (hostConfig.sopsHomeUsers or users)) [
-                    ../modules/sops.nix
+                    ../home/modules/sops.nix
                   ]
                   ++ homeImports hostname hostConfig name;
               });
@@ -169,7 +161,6 @@ let
         }
       ]
       ++ sopsHomeModules useSops
-      ++ commonHomeModules
       ++ homeImports hostname hostConfig username;
     };
 

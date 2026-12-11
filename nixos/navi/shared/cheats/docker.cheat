@@ -31,7 +31,7 @@ docker system prune -f
 docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' <container>
 
 # Build an OCI image with buildah
-buildah bud -t <tag> .
+buildah build -t <tag> .
 
 $ container: docker ps -a --format '{{.Names}}'
 $ image: docker images --format '{{.Repository}}:{{.Tag}}' | grep -v '<none>'

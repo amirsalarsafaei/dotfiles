@@ -183,24 +183,15 @@ in
               (normalKeymap "<leader>co" { __raw = "vim.lsp.buf.outgoing_calls"; } {
                 desc = "Find calls from this symbol";
               })
-              {
-                mode = "n";
-                key = "[d";
-                action.__raw = "function() vim.diagnostic.jump({ count = -1, float = true }) end";
-                options.desc = "Previous diagnostic";
-              }
-              {
-                mode = "n";
-                key = "]d";
-                action.__raw = "function() vim.diagnostic.jump({ count = 1, float = true }) end";
-                options.desc = "Next diagnostic";
-              }
-              {
-                mode = "n";
-                key = "<leader>cl";
-                action.__raw = "vim.lsp.codelens.run";
-                options.desc = "Run code lens";
-              }
+              (normalKeymap "[d" {
+                __raw = "function() vim.diagnostic.jump({ count = -1, float = true }) end";
+              } { desc = "Previous diagnostic"; })
+              (normalKeymap "]d" {
+                __raw = "function() vim.diagnostic.jump({ count = 1, float = true }) end";
+              } { desc = "Next diagnostic"; })
+              (normalKeymap "<leader>cl" { __raw = "vim.lsp.codelens.run"; } {
+                desc = "Run code lens";
+              })
             ];
             lspBuf = {
               gd = "definition";

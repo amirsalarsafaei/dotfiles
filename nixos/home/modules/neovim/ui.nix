@@ -6,11 +6,17 @@
 }:
 let
   cfg = config.custom.neovim;
+  helpers = import ./lib.nix { inherit lib config; };
+  inherit (helpers) normalKeymap;
 in
 {
   config = lib.mkIf cfg.enable {
     programs.nixvim = {
       extraPlugins = [ pkgs.vimPlugins.alpha-nvim ];
+
+      keymaps = [
+        (normalKeymap "<leader>um" "<cmd>RenderMarkdown toggle<CR>" { desc = "Toggle markdown rendering"; })
+      ];
 
       plugins = {
         lualine = {
@@ -143,7 +149,7 @@ in
               dashboard.button("n", " " .. " New file", "<cmd>ene<CR>"),
               dashboard.button("r", " " .. " Recent files", "<cmd>Telescope oldfiles<CR>"),
               dashboard.button("g", " " .. " Find text", "<cmd>Telescope live_grep<CR>"),
-              dashboard.button("SPC f k", "  Find a keybinding"),
+              dashboard.button("SPC f k", "  Find a keybinding", "<cmd>Telescope keymaps<CR>"),
               dashboard.button("c", " " .. " Config", "<cmd>e $MYVIMRC<CR>"),
               dashboard.button("s", " " .. " Restore Session", [[<cmd>lua require("persistence").load()<CR>]]),
               dashboard.button("q", " " .. " Quit", "<cmd>qa<CR>"),

@@ -1,4 +1,10 @@
 {
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+{
   programs.ssh = {
     enable = true;
 
@@ -23,6 +29,7 @@
     };
   };
 
-  home.file.".ssh/config.d/.gitkeep".text = "";
-  home.file.".ssh/sockets/.gitkeep".text = "";
+  home.activation.sshDirectories = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    run ${lib.getExe' pkgs.coreutils "mkdir"} -p "${config.home.homeDirectory}/.ssh/config.d" "${config.home.homeDirectory}/.ssh/sockets"
+  '';
 }

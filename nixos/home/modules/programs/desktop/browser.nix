@@ -56,7 +56,7 @@ in
   xdg.desktopEntries.web-router = {
     name = "Web Router";
     comment = "Routes AI-vendor domains to Chromium, everything else to Chrome";
-    exec = "${webRouter}/bin/web-router %u";
+    exec = "${lib.getExe webRouter} %u";
     terminal = false;
     noDisplay = true;
     mimeType = webTypes;

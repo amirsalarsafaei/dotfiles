@@ -79,8 +79,17 @@ Singleton {
         return String(text ?? "").replace(/^[^0-9A-Za-z\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF]+/, "").trim();
     }
 
+    function familyOf(variant: var): string {
+        const value = String(variant ?? "");
+        if (value.includes("codex"))
+            return "codex";
+        if (value.includes("agy"))
+            return "agy";
+        return "claude";
+    }
+
     function sameFamily(session: var, pane: var): bool {
-        return String(session.variant ?? "").includes("codex") === String(pane.variant ?? "").includes("codex");
+        return familyOf(session.variant) === familyOf(pane.variant);
     }
 
     function tint(status: string): color {
@@ -136,7 +145,7 @@ Singleton {
         const activity = program ? (reasons[program.kind] ?? program.msg ?? "") : [s.verb ?? "", s.object ?? ""].filter(part => part !== "").join(" ");
         const variant = String(s.variant ?? pane?.variant ?? "");
         const thread = program ? String(program.title || pane.title || "").replace(/^[\u2800-\u28ff]\s*/, "").trim() : "";
-        const name = clean(s.title ?? "") || thread || s.project || clean(pane?.title ?? "") || (variant.includes("codex") ? "codex" : "claude");
+        const name = clean(s.title ?? "") || thread || s.project || clean(pane?.title ?? "") || (variant.includes("codex") ? "codex" : variant.includes("agy") ? "agy" : "claude");
         return {
             id: id,
             name: name === "Claude Code" ? (s.project || name) : name,

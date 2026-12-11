@@ -5,7 +5,24 @@
   ...
 }:
 let
-  hardening = import ../home/modules/systemd/lib.nix { inherit lib; };
+  hardening = import ../lib/systemd.nix { inherit lib; };
+  updateLocalHosts = pkgs.writeShellApplication {
+    name = "update-local-hosts";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      if [[ ! -e /etc/hosts.local ]]; then
+        install -m 0644 -o root -g root /dev/null /etc/hosts.local
+      fi
+
+      tmp="$(mktemp /etc/.hosts.XXXXXX)"
+      trap 'rm -f "$tmp"' EXIT
+      cat ${config.environment.etc.hosts.source} /etc/hosts.local > "$tmp"
+      chmod 0644 "$tmp"
+      chown root:root "$tmp"
+      mv "$tmp" /etc/hosts
+      trap - EXIT
+    '';
+  };
 in
 {
   environment.etc.hosts.enable = false;
@@ -20,19 +37,7 @@ in
         Type = "oneshot";
         ReadWritePaths = [ "/etc" ];
         RestrictAddressFamilies = [ "none" ];
-        ExecStart = pkgs.writeShellScript "update-local-hosts" ''
-          if [[ ! -e /etc/hosts.local ]]; then
-            install -m 0644 -o root -g root /dev/null /etc/hosts.local
-          fi
-
-          tmp="$(mktemp /etc/.hosts.XXXXXX)"
-          trap 'rm -f "$tmp"' EXIT
-          cat ${config.environment.etc.hosts.source} /etc/hosts.local > "$tmp"
-          chmod 0644 "$tmp"
-          chown root:root "$tmp"
-          mv "$tmp" /etc/hosts
-          trap - EXIT
-        '';
+        ExecStart = lib.getExe updateLocalHosts;
       }
     ];
   };

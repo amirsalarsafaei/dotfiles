@@ -1,3 +1,6 @@
 {
-  programs.nix-search-tv.enableTelevisionIntegration = true;
+  programs.nix-search-tv = {
+    enable = true;
+    enableTelevisionIntegration = true;
+  };
 }

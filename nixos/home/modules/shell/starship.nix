@@ -1,7 +1,6 @@
 {
   programs.starship = {
     enable = true;
-    enableBashIntegration = true;
     enableZshIntegration = true;
     settings = {
       format = "$hostname$directory$git_branch$git_status$nodejs$python$rust$golang$c$lua$nix_shell$docker_context$kubernetes$character";
@@ -14,26 +13,9 @@
         vimcmd_symbol = "[❮](bold bright-yellow)";
       };
 
-      username = {
-        format = "[$user ]($style)";
-        show_always = false;
-        style_user = "bg:blue fg:black";
-      };
-
       hostname = {
         disabled = false;
         ssh_only = true;
-      };
-
-      os = {
-        format = "[$symbol ]($style)";
-        style = "bold bright-white";
-        disabled = false;
-      };
-
-      sudo = {
-        format = "[sudo ]($style)";
-        style = "bold bright-red";
       };
 
       time = {
@@ -51,33 +33,14 @@
         show_milliseconds = false;
       };
 
-      package = {
-        format = "[$version ]($style)";
-        style = "bold bright-cyan";
-      };
-
       git_branch = {
         format = "[$branch ]($style)";
         style = "bold purple";
       };
 
-      aws = {
-        disabled = true;
-      };
-
-      bun = {
-        format = "[$version ]($style)";
-        style = "bold peach";
-      };
-
       c = {
         format = "[$version ]($style)";
         style = "bold bright-blue";
-      };
-
-      deno = {
-        format = "[$version ]($style)";
-        style = "bold green";
       };
 
       docker_context = {
@@ -126,16 +89,6 @@
       rust = {
         format = "[$version ]($style)";
         style = "bold red";
-      };
-
-      terraform = {
-        format = "[$version ]($style)";
-        style = "bold purple";
-      };
-
-      zig = {
-        format = "[$version ]($style)";
-        style = "bold yellow";
       };
 
       git_status = {

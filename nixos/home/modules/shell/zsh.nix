@@ -2,20 +2,17 @@
   pkgs,
   inputs,
   config,
-  lib,
-  funFortunes,
   ...
 }:
 let
   shellAliases = import ./zsh/aliases.nix;
-  aliasLines = lib.concatStringsSep "\n" (
-    lib.mapAttrsToList (name: value: "alias ${name}=${lib.escapeShellArg value}") shellAliases
-  );
 in
 {
   programs.zsh = {
     enable = true;
     dotDir = "${config.xdg.configHome}/zsh";
+    inherit shellAliases;
+
     oh-my-zsh = {
       enable = true;
       plugins = [
@@ -66,18 +63,11 @@ in
     ];
 
     envExtra = ''
-      ${aliasLines}
-
       if [[ -x "$HOME/.gapcode/bin/gapcode" ]]; then
         path=("$HOME/.gapcode/bin" $path)
         export PATH
       fi
     '';
-
-    siteFunctions = import ./zsh/functions.nix {
-      inherit funFortunes;
-      inherit (config.custom.claudeCode) commonFlagsZshArgs;
-    };
 
     initContent = ''
       if [ -f "$HOME/zshsecret" ]; then
@@ -88,11 +78,21 @@ in
         source "$HOME/.jetbrains.vmoptions.sh"
       fi
 
-
-      if command -v navi >/dev/null 2>&1; then
-        eval "$(navi widget zsh)"
-        bindkey '^n' _navi_widget
-        bindkey -r '^g'
+      _athome_load() {
+        if [[ -r /run/at-home/env ]]; then
+          if [[ -n "''${AT_HOME_VARS-}" ]]; then
+            for _v in ''${=AT_HOME_VARS}; do unset "$_v"; done
+          fi
+          unset AT_HOME AT_HOME_STATE AT_HOME_SSID AT_HOME_IFACE AT_HOME_VARS
+          set -a
+          source /run/at-home/env
+          set +a
+        fi
+      }
+      if [[ -r /run/at-home/env ]]; then
+        _athome_load
+        autoload -Uz add-zsh-hook
+        add-zsh-hook precmd _athome_load
       fi
 
       if command -v kubectl-argo-rollouts >/dev/null 2>&1; then
@@ -117,7 +117,6 @@ in
 
       ZSH_AUTOSUGGEST_STRATEGY=(history completion)
       ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
-
     '';
   };
 

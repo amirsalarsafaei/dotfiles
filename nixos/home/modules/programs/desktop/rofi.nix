@@ -17,9 +17,9 @@ in
     theme = theme.rofiThemeName;
     settings = {
       font = "${theme.fonts.sans} 12";
-      terminal = lib.getExe pkgs.ghostty;
+      terminal = lib.getExe config.programs.ghostty.package;
       modi = "run,drun,ssh,window,filebrowser";
-      icon-theme = "Papirus-Dark";
+      icon-theme = theme.iconTheme;
       show-icons = true;
       drun-display-format = "{name} [<span weight='light' size='small' alpha='55%'>{generic}</span>]";
       disable-history = false;

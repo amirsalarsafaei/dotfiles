@@ -36,5 +36,5 @@ git branch --sort=-committerdate
 # Delete local branches already merged into main
 git branch --merged main | grep -v main | xargs -r git branch -d
 
-$ branch: git branch --all --format='%(refname:short)'
+$ branch: git branch --format='%(refname:short)'
 $ commit: git log --oneline --all | awk '{print $1}'

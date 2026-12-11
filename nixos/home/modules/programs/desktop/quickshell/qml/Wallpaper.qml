@@ -87,7 +87,7 @@ PanelWindow {
     readonly property var monitor: Hyprland.monitorFor(wall.screen)
     readonly property bool exposed: !overlay && !Perf.covered(monitor?.activeWorkspace ?? null) && !Perf.veiled(monitor)
     readonly property bool alive: wall.visible && exposed && !Perf.away
-    readonly property bool hd: (monitor?.height ?? 0) > 1600
+    readonly property bool hd: (monitor?.height ?? 0) > 2000
 
     property string sky: "now"
     property string skyShown: "now"

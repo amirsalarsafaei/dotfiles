@@ -1,27 +1,37 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  client = pkgs.callPackage ../pkgs/defguard-client.nix { };
+  cfg = config.custom.defguardClient;
+  client = pkgs.local.defguard-client;
 in
 {
-  environment.systemPackages = [ client ];
-  users.groups.defguard = { };
-  users.users.amirsalar.extraGroups = [ "defguard" ];
+  options.custom.defguardClient.enable = lib.mkEnableOption "Defguard VPN client daemon";
 
-  systemd.packages = [ client ];
-  systemd.services.defguard-service = {
-    overrideStrategy = "asDropin";
-    wantedBy = [ "multi-user.target" ];
-    path = [
-      pkgs.iproute2
-      config.systemd.package
-    ];
-    serviceConfig = {
-      NoNewPrivileges = true;
-      PrivateTmp = true;
-      ProtectControlGroups = true;
-      ProtectKernelModules = true;
-      RestrictRealtime = true;
-      LockPersonality = true;
+  config = lib.mkIf cfg.enable {
+    environment.systemPackages = [ client ];
+    users.groups.defguard = { };
+    users.users.${config.custom.user.name}.extraGroups = [ "defguard" ];
+
+    systemd.packages = [ client ];
+    systemd.services.defguard-service = {
+      overrideStrategy = "asDropin";
+      wantedBy = [ "multi-user.target" ];
+      path = [
+        pkgs.iproute2
+        config.systemd.package
+      ];
+      serviceConfig = {
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectControlGroups = true;
+        ProtectKernelModules = true;
+        RestrictRealtime = true;
+        LockPersonality = true;
+      };
     };
   };
 }

@@ -22,21 +22,16 @@ in
       GOBIN = "${config.home.homeDirectory}/.local/bin";
       PKG_CONFIG_PATH = lib.makeSearchPath "lib/pkgconfig" devOutputs;
     };
+  };
 
-    file.".config/clangd/config.yaml".text = ''
+  xdg.configFile = {
+    "clangd/config.yaml".text = ''
       CompileFlags:
         Add:
           - "-I${pkgs.glibc.dev}/include"
           - "-I${pkgs.gcc}/include"
         Compiler: ${lib.getExe' pkgs.gcc "gcc"}
     '';
-  };
-
-  xdg.configFile = {
-    "tmuxinator" = {
-      source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/personal/dotfiles/tmuxinator";
-      recursive = true;
-    };
     "yamllint/config".text = ''
       extends: relaxed
     '';

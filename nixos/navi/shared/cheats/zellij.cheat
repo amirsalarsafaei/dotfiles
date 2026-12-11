@@ -24,8 +24,8 @@ zellij --new-session-with-layout <layout_file>
 # Open a file in a new pane using $EDITOR
 zellij edit <file>
 
-# Run a command in a new pane that stays open when it exits
-zellij run --close-on-exit=false -- <command>
+# Run a command in a new pane
+zellij run -- <command>
 
 # Run a command in a floating pane
 zellij run --floating -- <command>

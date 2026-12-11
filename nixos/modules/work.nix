@@ -5,59 +5,45 @@
 }:
 let
   syncPolicy = builtins.toJSON { SyncTypesListDisabled = [ "extensions" ]; };
-  netbird = config.services.netbird.clients.default;
+  primaryUser = config.custom.user.name;
 in
-lib.mkIf config.isWork {
-  nix.settings.trusted-users = lib.mkForce [ "root" ];
-
-  assertions = [
-    {
-      assertion = config.nix.settings.trusted-users == [ "root" ];
-      message = "The work laptop must trust only root in the Nix daemon.";
-    }
+{
+  imports = [
+    ../private/work/system.nix
   ];
 
-  services.netbird.enable = true;
-  services.netbird.clients.default.ui.enable = false;
+  config = lib.mkIf config.custom.host.isWork {
+    nix.settings.trusted-users = lib.mkForce [ "root" ];
 
-  systemd.services.netbird = {
-    wants = [ "network-online.target" ];
-    after = [ "network-online.target" ];
-  };
+    assertions = [
+      {
+        assertion = config.nix.settings.trusted-users == [ "root" ];
+        message = "The work laptop must trust only root in the Nix daemon.";
+      }
+    ];
 
-  environment.etc = {
-    "chromium/policies/managed/cloaq.json".text = builtins.toJSON {
-      ExtensionInstallForcelist = [
-        "fcalilbnpkfikdppppppchmkdipibalb"
-        "eiadekoaikejlgdbkbdfeijglgfdalml"
-      ];
+    services.netbird = {
+      enable = true;
+      clients.default.ui.enable = false;
     };
-    "opt/chrome/policies/managed/work-sync.json".text = syncPolicy;
-    "chromium/policies/managed/work-sync.json".text = syncPolicy;
-  };
 
-  home-manager.users.amirsalar =
-    {
-      config,
-      lib,
-      ...
-    }:
-    {
+    systemd.services.netbird = {
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" ];
+    };
+
+    environment.etc = {
+      "opt/chrome/policies/managed/work-sync.json".text = syncPolicy;
+      "chromium/policies/managed/work-sync.json".text = syncPolicy;
+    };
+
+    home-manager.users.${primaryUser} = {
       imports = [
+        ../private/work/home.nix
         ../private/work/codex.nix
         ../private/work/editor.nix
         ../private/work/network.nix
       ];
-
-      home = {
-        sessionPath = [ "${config.home.homeDirectory}/divar/devar/bin" ];
-        sessionVariables.DEVAR_FLAVOR = "lab";
-      };
-
-      xdg.autostart = lib.mkIf netbird.ui.enable {
-        enable = true;
-        entries = [ "${netbird.wrapper}/share/applications/netbird.desktop" ];
-      };
 
       custom = {
         claudeCode = {
@@ -71,12 +57,7 @@ lib.mkIf config.isWork {
           enable = true;
           enableClaudeHook = false;
         };
-
-        agentSkills.targets.glm-claude = {
-          enable = true;
-          dest = "${config.home.homeDirectory}/.config/glm-claude/skills";
-          structure = "symlink-tree";
-        };
       };
     };
+  };
 }

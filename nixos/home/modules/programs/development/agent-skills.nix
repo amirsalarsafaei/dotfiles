@@ -64,6 +64,10 @@ let
     builtins.attrNames (lib.filterAttrs (_: skill: (skill.agents or null) == null) selection);
 in
 {
+  imports = [
+    inputs.agent-skills.homeManagerModules.default
+  ];
+
   options.custom.agentSkills = {
     enable = lib.mkEnableOption ''
       Declarative Agent Skills via agent-skills-nix.
@@ -95,7 +99,7 @@ in
     };
 
     sources = lib.mkOption {
-      type = lib.types.attrs;
+      type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
       default = { };
       example = lib.literalExpression ''
         {
@@ -152,7 +156,7 @@ in
     };
 
     targets = lib.mkOption {
-      type = lib.types.attrs;
+      type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
       default = {
         agents = {
           enable = true;
@@ -176,15 +180,7 @@ in
     programs.agent-skills = {
       enable = true;
 
-      sources =
-        lib.optionalAttrs (cfg.localPath != null) {
-          local = {
-            path = cfg.localPath;
-            subdir = ".";
-            filter.maxDepth = 2;
-          };
-        }
-        // cfg.sources;
+      sources = resolvedSources;
 
       skills = {
         enable = unrestrictedSkills;

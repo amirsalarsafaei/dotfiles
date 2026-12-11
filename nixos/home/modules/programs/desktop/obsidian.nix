@@ -5,13 +5,20 @@
   ...
 }:
 let
-  vaultRel = "Documents/amirsalar-vault";
+  cfg = config.custom.obsidian;
+  vaultRel = cfg.vaultRel;
   vaultAbs = "${config.home.homeDirectory}/${vaultRel}";
-  vaultRemote = "git@github.com:amirsalarsafaei/obsidian-vault.git";
 
-  git = lib.getExe pkgs.git;
+  mkObsidianPlugin =
+    name: assets: settings:
+    pkgs.runCommand "${name}-plugin-${assets.version}" { } ''
+      mkdir -p $out
+      cp ${assets.mainJs} $out/main.js
+      cp ${assets.manifestJson} $out/manifest.json
+      cp ${assets.stylesCss} $out/styles.css
+      cp ${builtins.toFile "${name}-data.json" (builtins.toJSON settings)} $out/data.json
+    '';
 
-  obsidianGitAssets = pkgs.callPackage ../../../../pkgs/obsidian-git-assets.nix { };
   obsidianGitSettings = {
     commitMessage = "vault backup: {{date}}";
     autoCommitMessage = "vault backup: {{date}}";
@@ -82,15 +89,6 @@ let
     commitAndSync = true;
   };
 
-  obsidianGitPlugin = pkgs.runCommand "obsidian-git-plugin-${obsidianGitAssets.version}" { } ''
-    mkdir -p $out
-    cp ${obsidianGitAssets.mainJs} $out/main.js
-    cp ${obsidianGitAssets.manifestJson} $out/manifest.json
-    cp ${obsidianGitAssets.stylesCss} $out/styles.css
-    cp ${builtins.toFile "obsidian-git-data.json" (builtins.toJSON obsidianGitSettings)} $out/data.json
-  '';
-
-  obsidianHomepageAssets = pkgs.callPackage ../../../../pkgs/obsidian-homepage-assets.nix { };
   obsidianHomepageSettings = {
     version = 5;
     homepages."Main Homepage" = {
@@ -114,19 +112,11 @@ let
     separateMobile = false;
   };
 
-  obsidianHomepagePlugin =
-    pkgs.runCommand "obsidian-homepage-plugin-${obsidianHomepageAssets.version}" { }
-      ''
-        mkdir -p $out
-        cp ${obsidianHomepageAssets.mainJs} $out/main.js
-        cp ${obsidianHomepageAssets.manifestJson} $out/manifest.json
-        cp ${obsidianHomepageAssets.stylesCss} $out/styles.css
-        cp ${builtins.toFile "obsidian-homepage-data.json" (builtins.toJSON obsidianHomepageSettings)} $out/data.json
-      '';
-
   pluginSources = {
-    "obsidian-git" = obsidianGitPlugin;
-    "homepage" = obsidianHomepagePlugin;
+    "obsidian-git" = mkObsidianPlugin "obsidian-git" pkgs.local.obsidian-git-assets obsidianGitSettings;
+    "homepage" =
+      mkObsidianPlugin "obsidian-homepage" pkgs.local.obsidian-homepage-assets
+        obsidianHomepageSettings;
   };
 
   extraFiles = {
@@ -154,128 +144,155 @@ let
   ]
   ++ builtins.attrNames extraFiles
   ++ map (name: "plugins/${name}") (builtins.attrNames pluginSources);
-in
-{
-  programs.obsidian = {
-    enable = true;
 
-    vaults.${vaultRel} = {
-      target = vaultRel;
-      settings = {
-        app = {
-          alwaysUpdateLinks = true;
-          attachmentFolderPath = "Attachments";
-          newFileFolderPath = "Inbox";
-          newFileLocation = "folder";
-        };
-        appearance = { };
-
-        corePlugins = [
-          "file-explorer"
-          "global-search"
-          "switcher"
-          "graph"
-          "backlink"
-          "canvas"
-          "outgoing-link"
-          "tag-pane"
-          "page-preview"
-          "daily-notes"
-          "templates"
-          "note-composer"
-          "command-palette"
-          "editor-status"
-          "bookmarks"
-          "outline"
-          "word-count"
-          "file-recovery"
-          "bases"
-          "properties"
-        ];
-
-        hotkeys = {
-          "command-palette:open" = [
-            {
-              modifiers = [ "Mod" ];
-              key = "\\";
-            }
-          ];
-          "daily-notes" = [
-            {
-              modifiers = [
-                "Mod"
-                "Shift"
-              ];
-              key = "D";
-            }
-          ];
-          "templates:insert-template" = [
-            {
-              modifiers = [
-                "Mod"
-                "Shift"
-              ];
-              key = "T";
-            }
-          ];
-          "quickadd:runQuickAdd" = [
-            {
-              modifiers = [
-                "Mod"
-                "Shift"
-              ];
-              key = "N";
-            }
-          ];
-          "homepage:open-homepage" = [
-            {
-              modifiers = [
-                "Mod"
-                "Shift"
-              ];
-              key = "H";
-            }
-          ];
-        };
-
-        inherit extraFiles;
-      };
-    };
-  };
-
-  home.activation = {
-    obsidianPluginLinks = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      run mkdir -p $VERBOSE_ARG "${vaultAbs}/.obsidian/plugins"
-      ${lib.concatStringsSep "\n" (
-        lib.mapAttrsToList (
-          name: source: ''run ln -sfn $VERBOSE_ARG ${source} "${vaultAbs}/.obsidian/plugins/${name}"''
-        ) pluginSources
-      )}
-    '';
-
-    obsidianClobberGuard = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
-      obs="${vaultAbs}/.obsidian"
-      ${lib.concatMapStringsSep "\n" (f: ''
-        if [ -e "$obs/${f}" ] && [ ! -L "$obs/${f}" ]; then
-          run mkdir -p $VERBOSE_ARG "$(dirname "$obs/${f}.pre-nix.bak")"
-          run mv $VERBOSE_ARG "$obs/${f}" "$obs/${f}.pre-nix.bak"
-        fi
-      '') managedFiles}
-    '';
-
-    obsidianVaultClone = lib.hm.dag.entryBefore [ "obsidianClobberGuard" ] ''
-      if [ ! -d "${vaultAbs}/.git" ]; then
-        run mkdir -p $VERBOSE_ARG "${vaultAbs}"
-        run ${git} init "${vaultAbs}"
-        run ${git} -C "${vaultAbs}" remote add origin "${vaultRemote}"
-        run ${git} -C "${vaultAbs}" fetch origin master
-        run ${git} -C "${vaultAbs}" checkout -f master
+  vaultInit = pkgs.writeShellApplication {
+    name = "obsidian-vault-init";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.git
+    ];
+    text = ''
+      vault=${lib.escapeShellArg vaultAbs}
+      remote=${lib.escapeShellArg cfg.vaultRemote}
+      if [ ! -d "$vault/.git" ]; then
+        mkdir -p "$vault"
+        git init "$vault"
+        git -C "$vault" remote add origin "$remote"
+        git -C "$vault" fetch origin master
+        git -C "$vault" checkout -f master
       else
-        currentVaultRemote="$(${git} -C "${vaultAbs}" remote get-url origin 2>/dev/null || true)"
-        if [ "$currentVaultRemote" != "${vaultRemote}" ]; then
-          run ${git} -C "${vaultAbs}" remote set-url origin "${vaultRemote}"
+        current="$(git -C "$vault" remote get-url origin 2>/dev/null || true)"
+        if [ "$current" != "$remote" ]; then
+          git -C "$vault" remote set-url origin "$remote"
         fi
       fi
     '';
+  };
+in
+{
+  options.custom.obsidian = {
+    vaultRel = lib.mkOption {
+      type = lib.types.str;
+      default = "Documents/amirsalar-vault";
+      description = "Obsidian vault path relative to home directory.";
+    };
+
+    vaultRemote = lib.mkOption {
+      type = lib.types.str;
+      default = "git@github.com:amirsalarsafaei/obsidian-vault.git";
+      description = "Git remote URL for bootstrapping the Obsidian vault.";
+    };
+  };
+
+  config = {
+    home.packages = [ vaultInit ];
+
+    programs.obsidian = {
+      enable = true;
+
+      vaults.${vaultRel} = {
+        target = vaultRel;
+        settings = {
+          app = {
+            alwaysUpdateLinks = true;
+            attachmentFolderPath = "Attachments";
+            newFileFolderPath = "Inbox";
+            newFileLocation = "folder";
+          };
+          appearance = { };
+
+          corePlugins = [
+            "file-explorer"
+            "global-search"
+            "switcher"
+            "graph"
+            "backlink"
+            "canvas"
+            "outgoing-link"
+            "tag-pane"
+            "page-preview"
+            "daily-notes"
+            "templates"
+            "note-composer"
+            "command-palette"
+            "editor-status"
+            "bookmarks"
+            "outline"
+            "word-count"
+            "file-recovery"
+            "bases"
+            "properties"
+          ];
+
+          hotkeys = {
+            "command-palette:open" = [
+              {
+                modifiers = [ "Mod" ];
+                key = "\\";
+              }
+            ];
+            "daily-notes" = [
+              {
+                modifiers = [
+                  "Mod"
+                  "Shift"
+                ];
+                key = "D";
+              }
+            ];
+            "templates:insert-template" = [
+              {
+                modifiers = [
+                  "Mod"
+                  "Shift"
+                ];
+                key = "T";
+              }
+            ];
+            "quickadd:runQuickAdd" = [
+              {
+                modifiers = [
+                  "Mod"
+                  "Shift"
+                ];
+                key = "N";
+              }
+            ];
+            "homepage:open-homepage" = [
+              {
+                modifiers = [
+                  "Mod"
+                  "Shift"
+                ];
+                key = "H";
+              }
+            ];
+          };
+
+          inherit extraFiles;
+        };
+      };
+    };
+
+    home.activation = {
+      obsidianPluginLinks = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        run mkdir -p $VERBOSE_ARG "${vaultAbs}/.obsidian/plugins"
+        ${lib.concatStringsSep "\n" (
+          lib.mapAttrsToList (
+            name: source: ''run ln -sfn $VERBOSE_ARG ${source} "${vaultAbs}/.obsidian/plugins/${name}"''
+          ) pluginSources
+        )}
+      '';
+
+      obsidianClobberGuard = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+        obs="${vaultAbs}/.obsidian"
+        ${lib.concatMapStringsSep "\n" (f: ''
+          if [ -e "$obs/${f}" ] && [ ! -L "$obs/${f}" ]; then
+            run mkdir -p $VERBOSE_ARG "$(dirname "$obs/${f}.pre-nix.bak")"
+            run mv $VERBOSE_ARG "$obs/${f}" "$obs/${f}.pre-nix.bak"
+          fi
+        '') managedFiles}
+      '';
+    };
   };
 }

@@ -1,6 +1,5 @@
 {
   imports = [
-    ./terminals.nix
     ./fun.nix
     ./network.nix
     ./desktop.nix
@@ -11,7 +10,6 @@
     ./hardware.nix
     ./media.nix
     ./platform.nix
-    ./host.nix
     ./games.nix
     ./gamedev.nix
   ];

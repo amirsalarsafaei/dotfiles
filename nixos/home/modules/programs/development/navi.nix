@@ -42,6 +42,14 @@ in
       settings.cheats.path = cheatPaths;
     };
 
+    programs.zsh.initContent = lib.mkIf config.programs.zsh.enable ''
+      if command -v navi >/dev/null 2>&1; then
+        eval "$(navi widget zsh)"
+        bindkey '^n' _navi_widget
+        bindkey -r '^g'
+      fi
+    '';
+
     home = {
       packages = [ naviAsk ];
 

@@ -1,0 +1,29 @@
+{ pkgs, ... }:
+{
+  home.packages = with pkgs; [
+    fd
+    ripgrep
+    jq
+    yq-go
+    fzf
+    ncdu
+    zip
+    unzip
+    p7zip
+    gzip
+    bzip2
+    xz
+    tree
+    bat
+    htop
+    btop
+    dust
+    duf
+    procs
+    jless
+    sd
+    doggo
+    file
+    sqlite
+  ];
+}

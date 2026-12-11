@@ -1,7 +1,8 @@
 { config, lib, ... }:
 let
   cfg = config.custom.powerProfile;
-  hardening = import ../home/modules/systemd/lib.nix { inherit lib; };
+  hardening = import ../lib/systemd.nix { inherit lib; };
+  powerProfileLib = import ../lib/power-profile.nix { inherit lib; };
   isLowPower = cfg == "low-power";
   isPerformance = cfg == "performance";
   batteryProfile = config.custom.batteryPowerProfile;
@@ -13,7 +14,9 @@ let
     }
     .${cfg};
   selectsProfile =
-    config.isLaptop && config.custom.dynamicPowerProfiles && (isPerformance || batteryProfile != null);
+    config.custom.host.isLaptop
+    && config.custom.dynamicPowerProfiles
+    && (isPerformance || batteryProfile != null);
 
   acSettings = {
     CPU_SCALING_GOVERNOR = "performance";
@@ -48,15 +51,11 @@ let
 in
 {
   options.custom.powerProfile = lib.mkOption {
-    type = lib.types.enum [
-      "normal"
-      "low-power"
-      "performance"
-    ];
+    type = powerProfileLib.type;
     default = "normal";
     description = ''
       Boot-time system profile. "low-power" disables heavy services
-      (ollama, open-webui), switches laptops to TLP
+      (open-webui), switches laptops to TLP
       with battery-favouring tunings, and tells home-manager to fall back
       to dunst instead of swaync for notifications. "performance" pins
       laptops to the AC-power TLP tunings (performance governor/EPP,
@@ -94,18 +93,18 @@ in
   config = lib.mkMerge [
     {
       home-manager.sharedModules = [
+        ../home/modules/power-profile.nix
         { custom.powerProfile = cfg; }
       ];
     }
 
     (lib.mkIf isLowPower {
       services = {
-        ollama.enable = lib.mkForce false;
         open-webui.enable = lib.mkForce false;
       };
     })
 
-    (lib.mkIf config.isLaptop {
+    (lib.mkIf config.custom.host.isLaptop {
       services.power-profiles-daemon.enable = config.custom.dynamicPowerProfiles;
       services.tlp = {
         enable = !config.custom.dynamicPowerProfiles;

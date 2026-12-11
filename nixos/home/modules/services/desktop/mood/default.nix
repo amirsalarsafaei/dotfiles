@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.custom.mood;
-  hardening = import ../../../systemd/lib.nix { inherit lib; };
+  hardening = import ../../../../../lib/systemd.nix { inherit lib; };
 
   python = pkgs.python3.withPackages (ps: [ ps.pillow ]);
 

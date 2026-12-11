@@ -84,6 +84,7 @@ PanelWindow {
 
     readonly property var player: Media.player
     readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var source: Pipewire.defaultAudioSource
 
     function run(args: var): void {
         Quickshell.execDetached([Sys.action].concat(args));
@@ -104,7 +105,7 @@ PanelWindow {
     }
 
     PwObjectTracker {
-        objects: win.sink ? [win.sink] : []
+        objects: [win.sink, win.source].filter(Boolean)
     }
 
     SystemClock {

@@ -50,7 +50,7 @@ in
     desc = "attach Chrome DevTools inspection and network capture";
     envVars = displayEnv;
     server = {
-      command = lib.getExe (pkgs.callPackage ../../../../pkgs/chrome-devtools-mcp.nix { });
+      command = lib.getExe pkgs.local.chrome-devtools-mcp;
       args = [
         "--executablePath"
         (lib.getExe' pkgs.google-chrome "google-chrome-stable")

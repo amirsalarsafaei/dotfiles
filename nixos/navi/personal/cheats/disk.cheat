@@ -1,0 +1,24 @@
+% disk, dust, duf, ncdu, tree
+
+# Show directory sizes two levels deep
+dust -d 2
+
+# Show the 20 largest entries under a path
+dust -n 20 <path>
+
+# Show every mounted filesystem with free space
+duf
+
+# Show only local filesystems
+duf --only local
+
+# Browse disk usage of a path interactively
+ncdu <path>
+
+# Browse a path without crossing into other filesystems
+ncdu -x <path>
+
+# Show the tree two levels deep, ignoring .git
+tree -L 2 -I '.git'
+
+$ path: fd --type d --max-depth 2

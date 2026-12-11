@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.custom.sessionBusProxy;
-  hardening = import ./lib.nix { inherit lib; };
+  hardening = import ../../../lib/systemd.nix { inherit lib; };
 
   waitForSocket = pkgs.writeShellScript "dbus-proxy-wait" ''
     for _ in $(${lib.getExe' pkgs.coreutils "seq"} 100); do

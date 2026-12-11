@@ -1,6 +1,6 @@
 { osConfig, lib, ... }:
 let
-  isLaptop = osConfig.isLaptop or false;
+  isLaptop = osConfig.custom.host.isLaptop or false;
 in
 {
   services.batsignal = lib.mkIf isLaptop {

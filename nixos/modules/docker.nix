@@ -10,6 +10,6 @@
         }
       ];
     };
-    users.users.amirsalar.extraGroups = [ "docker" ];
+    users.users.${config.custom.user.name}.extraGroups = [ "docker" ];
   };
 }

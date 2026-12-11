@@ -4,7 +4,7 @@
   pkgs,
   ...
 }:
-lib.mkIf (!config.isWork) {
+lib.mkIf (!config.custom.host.isWork) {
   custom.homeNetwork = {
     ssids = [
       "Amir"

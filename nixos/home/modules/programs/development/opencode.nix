@@ -7,8 +7,8 @@
 let
   cfg = config.custom.opencode;
 
-  localModel = "qwen3.6-apex";
-  localModelFast = "qwen3.6-apex-nothink";
+  localModel = "qwen4-35b-a3b";
+  localModelFast = "qwen4-35b-a3b-nothink";
 
   localOpencodeConfigDir = "${config.home.homeDirectory}/.config/local-opencode";
   localOpencodeDataDir = "${config.home.homeDirectory}/.local/share/local-opencode";
@@ -61,14 +61,14 @@ let
       };
       models = {
         ${localModel} = {
-          name = "Qwen3.6 APEX";
+          name = "Qwen4 35B A3B";
           family = "qwen";
           reasoning = true;
           temperature = true;
           tool_call = true;
         };
         ${localModelFast} = {
-          name = "Qwen3.6 APEX No Think";
+          name = "Qwen4 35B A3B No Think";
           family = "qwen";
           reasoning = false;
           temperature = true;
@@ -81,7 +81,7 @@ let
       "godot-mcp-pro" = {
         type = "local";
         command = [
-          "node"
+          (lib.getExe pkgs.nodejs)
           "${config.home.homeDirectory}/personal/godot-mcp/build/index.js"
         ];
         environment = {

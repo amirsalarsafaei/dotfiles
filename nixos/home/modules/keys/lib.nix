@@ -154,27 +154,11 @@ let
       tmux = ">";
       zellij = ">";
     };
-    braceOpen = mkKey {
-      id = "braceopen";
-      label = "{";
-      zellij = "{";
-    };
-    braceClose = mkKey {
-      id = "braceclose";
-      label = "}";
-      zellij = "}";
-    };
     bracketOpen = mkKey {
       id = "bracketopen";
       label = "[";
       tmux = "[";
       zellij = "[";
-    };
-    bracketClose = mkKey {
-      id = "bracketclose";
-      label = "]";
-      tmux = "]";
-      zellij = "]";
     };
     comma = mkKey {
       id = "comma";
@@ -193,12 +177,6 @@ let
       label = ";";
       tmux = ";";
       zellij = ";";
-    };
-    bang = mkKey {
-      id = "bang";
-      label = "!";
-      tmux = "!";
-      zellij = "!";
     };
     dquote = mkKey {
       id = "dquote";
@@ -322,6 +300,52 @@ let
 
   K = named.letters // named.uppers // named.digits // specials;
 
+  directions = {
+    h = {
+      key = K.h;
+      upper = K.H;
+      arrow = K.left;
+      zellij = "Left";
+      tmux = "L";
+      word = "left";
+    };
+    j = {
+      key = K.j;
+      upper = K.J;
+      arrow = K.down;
+      zellij = "Down";
+      tmux = "D";
+      word = "down";
+    };
+    k = {
+      key = K.k;
+      upper = K.K;
+      arrow = K.up;
+      zellij = "Up";
+      tmux = "U";
+      word = "up";
+    };
+    l = {
+      key = K.l;
+      upper = K.L;
+      arrow = K.right;
+      zellij = "Right";
+      tmux = "R";
+      word = "right";
+    };
+  };
+
+  eachDirection =
+    f:
+    map (name: f directions.${name}) [
+      "h"
+      "j"
+      "k"
+      "l"
+    ];
+
+  inGroup = group: map (b: b // { inherit group; });
+
   M = {
     super = {
       id = "super";
@@ -394,18 +418,9 @@ let
       M.alt
     ];
     ctrl = mkChord [ M.ctrl ];
-    alt = mkChord [ M.alt ];
     shift = mkChord [ M.shift ];
     ctrlShift = mkChord [
       M.ctrl
-      M.shift
-    ];
-    ctrlAlt = mkChord [
-      M.ctrl
-      M.alt
-    ];
-    altShift = mkChord [
-      M.alt
       M.shift
     ];
   };
@@ -444,6 +459,7 @@ let
     lib.concatStringsSep "\n" result.lines;
 
   hyprChord = joinChord " + " (modFor "hypr") (keyFor "hypr");
+  hyprChordNorm = c: lib.toLower (hyprChord c);
 
   luaString = builtins.toJSON;
 
@@ -844,9 +860,13 @@ in
   inherit
     K
     M
+    directions
+    eachDirection
+    inGroup
     on
     mkChord
     hyprChord
+    hyprChordNorm
     tmuxChord
     ghosttyChord
     hypr

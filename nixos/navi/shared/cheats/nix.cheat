@@ -33,7 +33,4 @@ sudo nix-env --list-generations --profile /nix/var/nix/profiles/system
 # Evaluate an attribute from the flake
 nix eval .#<attr>
 
-# Format nix files in the tree
-nixfmt .
-
 $ host: echo -e "g14\nt14\nfranksalar"

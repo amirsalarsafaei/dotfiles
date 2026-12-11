@@ -1,7 +1,5 @@
 {
-  inputs,
   secrets,
-  lib,
   pkgs,
   ...
 }:
@@ -10,56 +8,17 @@
     ./disko-config.nix
     ./avosh-bot.nix
     ../../private/hosts/franksalar
-    inputs.amirsalarsafaei-com.nixosModules.default
   ];
 
   programs.command-not-found.enable = false;
-
-  nix.settings = {
-    extra-substituters = [ "https://amirsalarsafaei-com.cachix.org" ];
-    extra-trusted-public-keys = [
-      "amirsalarsafaei-com.cachix.org-1:Iv+YQDsg0p8Jjvl+ODMgCTpLw2lRMQ6SvFneJgLwfRg="
-    ];
-  };
 
   virtualisation.docker.enable = true;
 
   environment.systemPackages = [ pkgs.docker-compose ];
 
-
-  services.amirsalarsafaei-com = {
-    enable = false;
-    domain = "amirsalarsafaei.com";
-
-    authToken = secrets.amirsalarsafaeiCom.authToken;
-
-    database = {
-      createLocally = true;
-      password = secrets.amirsalarsafaeiCom.dbPassword;
-    };
-
-    backend.allowedOrigins = [
-      "https://amirsalarsafaei.com"
-      "https://www.amirsalarsafaei.com"
-    ];
-
-    spotify = {
-      clientId = secrets.spotify.clientId;
-      clientSecret = secrets.spotify.clientSecret;
-      refreshToken = secrets.spotify.refreshToken;
-      redirectUri = secrets.spotify.redirectUri;
-    };
-
-    ssh = {
-      enable = true;
-      port = 22;
-    };
-  };
-
-  services.openssh.ports = lib.mkForce [ 2222 ];
+  services.openssh.ports = [ 2222 ];
   networking.firewall.allowedTCPPorts = [
     22
-    2222
     2223
   ];
 
@@ -95,19 +54,7 @@
       "9p"
       "9pnet_virtio"
     ];
-
-    initrd.availableKernelModules = [
-      "ata_piix"
-      "uhci_hcd"
-      "virtio_pci"
-      "virtio_scsi"
-      "sd_mod"
-      "sr_mod"
-      "virtio_blk"
-    ];
   };
-
-  services.qemuGuest.enable = true;
 
   networking = {
     networkmanager.enable = false;
@@ -162,29 +109,38 @@
     sshAuthorizedKeys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjztTFp0cZwLYpJvGymNDV/XcrViT73hr90tnkzWAVH primary-user@vps"
     ];
-    extraUsers.iman = {
-      description = "iman";
-      sshAuthorizedKeys = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMWW0uVLHZb7v9307LhCjxsqEJ4xFQ0Yejqz9V85N1yZ personal_use"
-      ];
-      packages = with pkgs; [
-        delta
-        gcc
-        gh
-        git-lfs
-        gnumake
-        just
-        lazygit
-        nodejs_22
-        pipx
-        pkg-config
-        python312
-        pyright
-        ruff
-        sqlite
-        tealdeer
-        uv
-      ];
+    extraUsers = {
+      iman = {
+        description = "iman";
+        sshAuthorizedKeys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMWW0uVLHZb7v9307LhCjxsqEJ4xFQ0Yejqz9V85N1yZ personal_use"
+        ];
+        packages = with pkgs; [
+          delta
+          gcc
+          gh
+          git-lfs
+          gnumake
+          just
+          lazygit
+          nodejs_22
+          pipx
+          pkg-config
+          python312
+          pyright
+          ruff
+          sqlite
+          tealdeer
+          uv
+        ];
+      };
+      khardal = {
+        description = "khardal";
+        sshAuthorizedKeys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF1r9m7OT6rVxzaPytgYLvJcGnXClAPjgkKYqXvhp0vQ"
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjztTFp0cZwLYpJvGymNDV/XcrViT73hr90tnkzWAVH"
+        ];
+      };
     };
   };
 

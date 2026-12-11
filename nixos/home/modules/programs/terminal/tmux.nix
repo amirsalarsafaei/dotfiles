@@ -1,11 +1,47 @@
-{ pkgs, config, ... }:
+{
+  pkgs,
+  config,
+  lib,
+  ...
+}:
 let
   t = config.custom.theme.resolved.colors;
-  tmuxExtraPlugins = pkgs.callPackage ../../../../pkgs/tmux-plugins.nix { };
+
+  tmuxSshSplit = pkgs.writeShellApplication {
+    name = "tmux-ssh-split";
+    runtimeInputs = [
+      pkgs.procps
+      pkgs.tmux
+    ];
+    text = ''
+      direction="$1"
+      mode="$2"
+      pane_tty="$3"
+      pane_path="$4"
+      size="''${5:-}"
+      flag="-h"
+      [ "$direction" = "down" ] && flag="-v"
+      line="$(pgrep -o -a -t "''${pane_tty#/dev/}" -f '^ssh ' || true)"
+      cmd="''${line#* }"
+      size_args=()
+      [ -n "$size" ] && size_args=(-l "$size")
+      if [ -n "$cmd" ]; then
+        if [ "$mode" = "new" ]; then
+          cmd="''${cmd/ -o ControlMaster=auto/ -o ControlMaster=no}"
+        fi
+        exec tmux split-window "$flag" "$cmd" "''${size_args[@]}"
+      else
+        exec tmux split-window "$flag" -c "$pane_path" "''${size_args[@]}"
+      fi
+    '';
+  };
 in
 {
+  custom.keys.commands.tmuxSshSplit = lib.getExe tmuxSshSplit;
+
   programs.tmux = {
     enable = true;
+    prefix = "C-Space";
     baseIndex = 1;
     disableConfirmationPrompt = true;
     historyLimit = 100000;
@@ -65,7 +101,12 @@ in
 
     plugins = [
       pkgs.tmuxPlugins.yank
-      { plugin = tmuxExtraPlugins.battery; }
+      { plugin = pkgs.local.tmux-plugins.battery; }
     ];
+  };
+
+  xdg.configFile."tmuxinator" = lib.mkIf config.custom.personal.enable {
+    source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/personal/dotfiles/tmuxinator";
+    recursive = true;
   };
 }

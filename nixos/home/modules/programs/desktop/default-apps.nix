@@ -163,7 +163,7 @@ in
     desktopEntries.nvim-terminal = {
       name = "Neovim";
       genericName = "Text Editor";
-      exec = "${lib.getExe pkgs.ghostty} -e ${lib.getExe config.programs.nixvim.build.package} %F";
+      exec = "${lib.getExe config.programs.ghostty.package} -e ${lib.getExe config.programs.nixvim.build.package} %F";
       terminal = false;
       mimeType = textTypes;
       categories = [
@@ -179,7 +179,7 @@ in
           <icon>utilities-terminal</icon>
           <name>Open Terminal Here</name>
           <unique-id>open-terminal-here</unique-id>
-          <command>${lib.getExe pkgs.ghostty} --working-directory=%f</command>
+          <command>${lib.getExe config.programs.ghostty.package} --working-directory=%f</command>
           <description>Open Ghostty in this folder</description>
           <patterns>*</patterns>
           <startup-notify/>

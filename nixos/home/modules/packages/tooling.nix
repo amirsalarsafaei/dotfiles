@@ -1,7 +1,7 @@
 {
+  config,
   pkgs,
   lib,
-  currentHostname,
   ...
 }:
 {
@@ -24,8 +24,6 @@
 
     pkgs.clang-tools
     pkgs.cppcheck
-    # native exploit-dev on top of gdb: pwndbg (heap/watchpoint UX),
-    # rr (record+replay — reverse from the write), ropper (gadget search)
     pkgs.gef
     pkgs.rr
     pkgs.python3Packages.ropper
@@ -57,13 +55,11 @@
 
     pkgs.dockerfile-language-server
     pkgs.docker-compose-language-service
-    pkgs.hadolint
   ]
-  ++ lib.optional (currentHostname == "t14") pkgs.docker-sbx
+  ++ lib.optional config.custom.work.enable pkgs.docker-sbx
   ++ [
     pkgs.prettier
     pkgs.shellcheck
     pkgs.shfmt
-    pkgs.vimPlugins.telescope-fzf-native-nvim
   ];
 }

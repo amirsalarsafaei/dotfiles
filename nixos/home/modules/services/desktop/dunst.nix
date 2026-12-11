@@ -1,6 +1,7 @@
 { config, ... }:
 let
-  t = config.custom.theme.resolved.colors;
+  resolved = config.custom.theme.resolved;
+  t = resolved.colors;
   isLowPower = config.custom.powerProfile == "low-power";
 in
 {
@@ -24,7 +25,7 @@ in
         horizontal_padding = 16;
         text_icon_padding = 12;
 
-        font = "Maple Mono NF 11";
+        font = "${resolved.fonts.mono} 11";
         markup = "full";
         format = "<b>%s</b>\n<span size='small'>%b</span>";
         alignment = "left";
@@ -34,7 +35,7 @@ in
         ignore_newline = false;
         line_height = 2;
 
-        icon_theme = "Papirus-Dark";
+        icon_theme = resolved.iconTheme;
         enable_recursive_icon_lookup = true;
         icon_position = "left";
         min_icon_size = 32;

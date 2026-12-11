@@ -1,13 +1,13 @@
 {
-  config,
   inputs,
-  lib,
   ...
 }:
 {
   imports = [
-    inputs.sops-nix.homeManagerModules.sops
     inputs.spicetify-nix.homeManagerModules.default
+    ../modules/power-profile.nix
+    ../modules/keys
+    ../modules/secrets
     ../modules/programs/terminal
     ../modules/programs/desktop
     ../modules/programs/development/workstation.nix
@@ -16,8 +16,4 @@
     ../modules/systemd
     ../modules/scripts
   ];
-
-  sops.secrets.ssh_config = lib.mkIf config.custom.personal.enable {
-    path = "${config.home.homeDirectory}/.ssh/config.d/sops";
-  };
 }

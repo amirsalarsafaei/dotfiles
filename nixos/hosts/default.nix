@@ -37,8 +37,8 @@
     users = [ "amirsalar" ];
     homeProfiles = [
       "base"
-      "dev"
-      "theme"
+      "shell"
+      "editor"
     ];
   };
 
@@ -50,11 +50,7 @@
       "base"
       "server"
     ];
-    homeProfiles = [
-      "base"
-      "dev"
-      "franksalar"
-    ];
+    homeProfiles = [ "server" ];
     useSops = true;
     useSopsHome = false;
     extraModules = [ disko.nixosModules.disko ];

@@ -24,7 +24,7 @@ Treat this as a Nix module-system project. Before editing, identify whether the 
 | `hosts/default.nix` | Host inventory: architecture, users, profiles, extra modules |
 | `hosts/<host>/` | Machine-specific hardware and configuration |
 | `hosts/profiles/` | Shared NixOS role composition: base, desktop, server |
-| `modules/` | Reusable NixOS features; `modules/sops.nix` is also used by Home Manager |
+| `modules/` | Reusable NixOS features (`home/modules/sops.nix` handles Home Manager SOPS) |
 | `home/profiles/` | Home Manager role composition |
 | `home/modules/` | User programs, services, shell, themes, and flat package categories |
 | `pkgs/` | Derivations and independently updateable fetched assets |
@@ -34,7 +34,7 @@ Treat this as a Nix module-system project. Before editing, identify whether the 
 
 `flake/` contains ordinary functions, not NixOS modules. Keep application settings in their feature modules. Keep profile imports explicit; do not automatically import every file in a directory. Add an enable option when a reusable feature needs independent selection, rather than wrapping every small file in a new abstraction. Do not introduce flake frameworks or additional nesting merely to reorganize files.
 
-NixOS hosts are `g14`, `t14`, and `franksalar`; they integrate Home Manager. The standalone output is `homeConfigurations."amirsalar@orangepi"` on aarch64. Desktop hosts default to NixOS base + desktop and Home Manager full. Franksalar explicitly selects base + server and base + dev, with SOPS disabled. Preserve these boundaries when sharing modules.
+NixOS hosts are `g14`, `t14`, and `franksalar`; they integrate Home Manager. The standalone output is `homeConfigurations."amirsalar@orangepi"` on aarch64. Desktop hosts default to NixOS base + desktop and Home Manager full. Franksalar selects NixOS base + server and Home Manager server, with SOPS disabled; OrangePi selects Home Manager base + shell + editor. Preserve these boundaries when sharing modules.
 
 ## Module-system rules
 
@@ -233,7 +233,7 @@ There is no separate unit-test suite here, and full `nix build`/`nix eval` verif
 Recent history favors short, imperative commit subjects such as `unify theme` and `better neovim`; keep the same style, but make the message specific to the change. In pull requests, include: the host or module touched, the reason for the change, any manual steps needed after switching, and screenshots for UI-facing changes like Hyprland, Waybar, or Rofi updates.
 
 ## Agent Skills
-Agent skills are managed declaratively via `agent-skills-nix` in `home/modules/agent-skills.nix`. To add a new skill repo: (1) add it as a `flake = false` input in `flake.nix`, (2) reference it in `sources` inside `agent-skills.nix` with `input = "<input-name>";` and optionally `subdir`, (3) list skill IDs in `skills.enable` or set `skills.enableAll = true`. Enabled targets (`agents`, `claude`) are already configured; add more under `targets.<name>.enable = true`. Do not add skill source repos anywhere else — keep all skill wiring in `agent-skills.nix`.
+Agent skills are managed declaratively via `agent-skills-nix` in `home/modules/programs/development/agent-skills.nix`. To add a new skill repo: (1) add it as a `flake = false` input in `flake.nix`, (2) reference it in `sources` inside `agent-skills.nix` with `input = "<input-name>";` and optionally `subdir`, (3) list skill IDs in `skills.enable` or set `skills.enableAll = true`. Enabled targets (`agents`, `claude`) are already configured; add more under `targets.<name>.enable = true`. Do not add skill source repos anywhere else — keep all skill wiring in `agent-skills.nix`.
 
 This repository uses `CLAUDE.md` for project guidance; do not duplicate it into `AGENTS.md`. Work Codex uses `CLAUDE.md`, then lowercase `claude.md`, as native project-document fallbacks when no `AGENTS.override.md` or `AGENTS.md` exists at that directory level. Native discovery loads at most one guidance file per level and accepts bare filenames only. An explicit developer instruction tells the agent to consult `.claude/CLAUDE.md` when that level has none of those shared guidance files; this is an instruction-driven compatibility rule, not native discovery. It also requires reading `CLAUDE.local.md` after shared guidance at every applicable level, including alongside `AGENTS.md` and when git-ignored; lowercase `claude.local.md` is used only when the canonical name is absent. These local notes apply to their directory and descendants under normal instruction precedence and stay out of tracked files. Home Manager builds Work Codex’s global `AGENTS.md` from `custom.claudeCode.context.base` followed by the Codex launcher guidance. Work Codex also checks `.claude/skills/*/SKILL.md` along the same directory chain and reads a skill when its name or description matches the task. For native picker discovery, a project can link `.agents/skills` to `../.claude/skills` or link individual skill directories into an existing `.agents/skills`.
 
@@ -273,7 +273,7 @@ copied for other deployments:
 
 ## Hyprland Configuration
 
-Read `home/modules/programs/desktop/hyprland.nix` and verify the pinned Hyprland and Home Manager versions before changing syntax. Do not migrate between configuration languages or rule APIs based on model memory. Preserve the current key registry, Stylix exclusions, and UWSM session ownership. Inspect actual window properties with `hyprctl clients` when diagnosing match rules.
+Read `home/modules/programs/desktop/hyprland/` and verify the pinned Hyprland and Home Manager versions before changing syntax. Do not migrate between configuration languages or rule APIs based on model memory. Preserve the current key registry, Stylix exclusions, and UWSM session ownership. Inspect actual window properties with `hyprctl clients` when diagnosing match rules.
 
 ## Neovim
 
@@ -309,7 +309,7 @@ must be checked against existing maps and which-key groups first. Changing an ex
 binding requires the user's explicit request.
 
 ### Pane navigation
-`<C-h/j/k/l>` is owned by **smart-splits** alone (`home/modules/neovim/editor.nix`).
+`<C-h/j/k/l>` is owned by **smart-splits** alone (`home/modules/neovim/navigation.nix`).
 It moves between nvim windows and, at the edge, auto-detects the multiplexer and crosses
 into the neighbouring tmux or zellij pane. Do not add a second binding for those keys — a
 previous config had `navigation.nix` binding them to `zellij-nav-nvim` while `editor.nix`
@@ -317,7 +317,7 @@ bound them to smart-splits; the later module silently won, so the documented "se
 zellij navigation" never actually worked.
 
 ### Ctrl+Space is the multiplexer prefix
-Both tmux and zellij use `Ctrl+Space` (declared in `home/modules/keys/registry.nix`).
+Both tmux and zellij use `Ctrl+Space` (declared in `home/modules/keys/registry/`).
 Consequence: inside a multiplexer no application ever sees `Ctrl+Space`. blink.cmp's
 `<C-space>` show/hide is therefore unreachable there — `<C-s>` is the binding that works
 and is already configured in `home/modules/neovim/completion.nix`. zsh accepts

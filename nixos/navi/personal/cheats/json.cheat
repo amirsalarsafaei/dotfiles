@@ -1,0 +1,21 @@
+% json, yaml, jless, jq, yq
+
+# Explore a JSON or YAML file interactively
+jless <file>
+
+# Explore JSON from any command
+<command> | jless
+
+# Pretty-print a JSON file
+jq . <file>
+
+# Print one field from each array element
+jq '.[] | .<field>' <file>
+
+# Convert a YAML file to JSON
+yq -o=json <file>
+
+# Edit a YAML value in place
+yq -i '.<path> = <value>' <file>
+
+$ file: fd -e json -e yaml

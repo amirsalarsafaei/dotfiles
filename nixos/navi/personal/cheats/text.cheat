@@ -1,0 +1,21 @@
+% text, sd, bat, replace
+
+# Preview a regex replacement without writing
+sd --preview '<find>' '<replace>' <file>
+
+# Replace a regex in one file
+sd '<find>' '<replace>' <file>
+
+# Replace a literal string in one file
+sd -F '<find>' '<replace>' <file>
+
+# Replace a pattern across all files with an extension
+fd -e <ext> --exec sd '<find>' '<replace>' {}
+
+# Show a file with syntax highlighting
+bat <file>
+
+# Print a file without paging or decorations
+bat --plain <file>
+
+$ file: fd --type f
